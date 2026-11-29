@@ -78,3 +78,33 @@ TEST_CASE("a song with a malformed cell or a line too wide isn't built", "[test 
                     .has_value());
     CHECK_FALSE(irama_test_songs::song_change({.patterns = {{}}}).has_value());
 }
+
+TEST_CASE("an edit's change set holds the parts it rebuilt and its position maps", "[test songs]") {
+    constexpr std::array<std::uint8_t, 2> note_columns{1, 1};
+    const irama_test_songs::SongText after{
+        .description = {.note_columns = note_columns},
+        .patterns = {{.number = 2, .lines = {{"", "E-4 01"}}}},
+        .instruments = {{.number = 0x03, .values = {0.5F}}},
+    };
+    auto changes = irama_test_songs::edit_change(after, {
+                                                            .patterns = {2, 4},
+                                                            .instruments = {0x03, 0x05},
+                                                            .slots = {0, irama::ChangeSet::gone},
+                                                            .tracks = {1},
+                                                        });
+    REQUIRE(changes.has_value());
+    const irama::ChangeSet& built = **changes;
+    CHECK_FALSE(built.replaces_song());
+    REQUIRE(built.patterns().size() == 2);
+    REQUIRE(built.patterns().front().part != nullptr);
+    CHECK(std::ranges::equal(built.patterns().front().part->line(0),
+                             std::array{NoteCell{}, NoteCell{.note = 52, .instrument = 0x01}}));
+    CHECK(built.patterns().back().number == 4);
+    CHECK(built.patterns().back().part == nullptr);
+    REQUIRE(built.instruments().size() == 2);
+    CHECK(built.instruments().front().part != nullptr);
+    CHECK(built.instruments().back().number == 0x05);
+    CHECK(built.instruments().back().part == nullptr);
+    CHECK(std::ranges::equal(built.slot_map(), std::array<std::uint16_t, 2>{0, 0xFFFF}));
+    CHECK(std::ranges::equal(built.track_map(), std::array<std::uint16_t, 1>{1}));
+}

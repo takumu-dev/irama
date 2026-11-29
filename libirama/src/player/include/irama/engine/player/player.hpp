@@ -131,6 +131,10 @@ using PlayerPtr = OwnedPtr<Player>;
 /// leaves the column, and continue leaves it be. A note that plays nothing, with an empty
 /// instrument field or number, still applies it. A column's `OFF` releases its held voices. A
 /// note-off or release-all message reaches only the note keys' voices, so no message cuts the song.
+/// A change set that replaces the song part, or carries position maps, moves the play position
+/// through its maps as `Sequencer::follow()` says, and each voice's owner through its track map:
+/// the voices of a track that moved follow it, and those of a track that is gone, or of a column
+/// its track no longer has, fade out over 5 ms.
 /// A stop releases the held voices the columns own, and a stop while stopped fades out every voice
 /// over 5 ms. After each render call the play position is written as one packed value, which
 /// `play_position()` reads on any thread.
@@ -330,12 +334,9 @@ class Player {
     // Swaps a change set's parts into the EngineSong, and hands their effects to the voices.
     void apply_changes(ChangeSet& changes) IRAMA_NONBLOCKING;
 
-    // Gives the instrument's smoothers the values of its new part that differ from theirs, or fades
-    // out its voices if it was emptied.
-    void change_instrument(std::size_t number) IRAMA_NONBLOCKING;
-
-    // Whether any voice of the instrument is sounding, a fading one included.
-    [[nodiscard]] bool sounding(std::size_t number) const;
+    // Gives the instrument's smoothers the values of its new part that differ from theirs, gliding
+    // if `smooth`, while a voice of the instrument sounds.
+    void change_instrument(std::size_t number, bool smooth) IRAMA_NONBLOCKING;
 
     // The live state of an instrument number.
     [[nodiscard]] Instrument& instrument(std::size_t number);

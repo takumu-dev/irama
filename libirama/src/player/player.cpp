@@ -59,6 +59,22 @@ constexpr std::uint16_t nobody = 0xFFFE;
     return owner != note_keys && owner != nobody;
 }
 
+// Where an edit moved a note column's voices: the owner of the same column of the track the map
+// sends its track to, or nobody if the track is gone or no longer has the column.
+[[nodiscard]] std::uint16_t moved_owner(std::uint16_t owner,
+                                        std::span<const std::uint16_t> track_map,
+                                        std::span<const std::uint8_t> note_columns) {
+    std::size_t track = owner >> 8U;
+    const std::uint8_t column = owner & 0xFFU;
+    if (track < track_map.size()) {
+        track = track_map.subspan(track).front();
+    }
+    if (track >= note_columns.size() || column >= note_columns.subspan(track).front()) {
+        return nobody;
+    }
+    return column_owner(irama::narrow<std::uint8_t>(track), column);
+}
+
 // Frees a change set that never came back, on the control thread.
 void free_unreturned(irama::ChangeSet* changes) {
     irama::AllocatorDelete<irama::ChangeSet>{.allocator = changes->allocator()}(changes);
@@ -396,30 +412,54 @@ void Player::release_columns() IRAMA_NONBLOCKING {
 
 void Player::apply_changes(ChangeSet& changes) IRAMA_NONBLOCKING {
     song_.apply(changes);
+    const bool moves =
+        changes.replaces_song() || !changes.slot_map().empty() || !changes.track_map().empty();
     if (changes.replaces_song()) {
         const std::uint64_t seed = song_.song()->seed();
         if (changes.song() == nullptr || changes.song()->seed() != seed) {
             generator_ = Pcg32{seed, 0};
         }
     }
+    if (moves) {
+        sequencer_->follow(changes.slot_map(), changes.track_map(), song_);
+    }
+
+    // One pass of the voices: the owners go through the track map, and a voice left with no
+    // column or no instrument fades out as a stolen one does, since nothing is left to end it or
+    // no values are left for it to read.
+    const std::span<const std::uint8_t> note_columns = song_.song()->note_columns();
+    std::bitset<EngineSong::instrument_count + EngineSong::first_instrument> heard;
+    for (const auto [voice, number, owner] :
+         std::views::zip(voices_, voice_instruments_, voice_owners_)) {
+        if (!voice.active()) {
+            continue;
+        }
+        bool ended = song_.instrument(number) == nullptr;
+        if (moves && owned_by_column(owner)) {
+            owner = moved_owner(owner, changes.track_map(), note_columns);
+            ended = ended || owner == nobody;
+        }
+        if (ended && !voice.fading()) {
+            voice.fade_out();
+        }
+        heard.set(number);
+    }
+    for (const auto [fade, number] : std::views::zip(fades_, fade_instruments_)) {
+        if (fade.active()) {
+            heard.set(number);
+        }
+    }
     for (const ChangeSet::InstrumentEntry& entry : changes.instruments()) {
-        change_instrument(entry.number);
+        change_instrument(entry.number, heard.test(entry.number));
     }
 }
 
-void Player::change_instrument(std::size_t number) IRAMA_NONBLOCKING {
+void Player::change_instrument(std::size_t number, bool smooth) IRAMA_NONBLOCKING {
     const InstrumentPart* part = song_.instrument(number);
     if (part == nullptr) {
-        // With no values left to read, the instrument's voices fade out as stolen ones do.
-        for (const auto [voice, voice_number] : std::views::zip(voices_, voice_instruments_)) {
-            if (voice_number == number && voice.active() && !voice.fading()) {
-                voice.fade_out();
-            }
-        }
         return;
     }
     // While no voice of the instrument sounds, nothing would hear a glide, so its values jump.
-    const bool smooth = sounding(number);
     Instrument& live = instrument(number);
     for (const auto [index, value] : std::views::enumerate(part->values())) {
         const auto param = narrow<std::size_t>(index);
@@ -427,15 +467,6 @@ void Player::change_instrument(std::size_t number) IRAMA_NONBLOCKING {
             live.set(param, value, smooth);
         }
     }
-}
-
-bool Player::sounding(std::size_t number) const {
-    const auto of_instrument = [number](const auto& slot) {
-        const auto [voice, voice_number] = slot;
-        return voice_number == number && voice.active();
-    };
-    return std::ranges::any_of(std::views::zip(voices_, voice_instruments_), of_instrument) ||
-           std::ranges::any_of(std::views::zip(fades_, fade_instruments_), of_instrument);
 }
 
 Instrument& Player::instrument(std::size_t number) {
