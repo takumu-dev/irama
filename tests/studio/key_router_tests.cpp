@@ -79,6 +79,7 @@ constexpr std::array shift_z{Chord{.character = 'z', .modifiers = shift}};
 constexpr std::array ctrl_z{Chord{.character = 'z', .modifiers = ctrl}};
 constexpr std::array right_ctrl_or_f5{Chord{.key = Key::right_ctrl}, Chord{.key = Key::f5}};
 constexpr std::array right_alt{Chord{.key = Key::right_alt}};
+constexpr std::array f5{Chord{.key = Key::f5}};
 
 } // namespace
 
@@ -188,6 +189,19 @@ TEST_CASE("a global shortcut runs whichever window has focus", "[studio][router]
         CHECK(router.route(press(key_keypad_divide), {.window = window}) ==
               runs(ShortcutId::lower_octave));
     }
+}
+
+TEST_CASE("a shortcut that repeats runs again with each repeat of its held key",
+          "[studio][router]") {
+    const std::array table{
+        Shortcut{.id = ShortcutId::raise_octave, .name = "F5", .chords = f5, .repeats = true},
+    };
+    KeyRouter router{table};
+    CHECK(router.route(press(key_f5), no_text_field) == runs(ShortcutId::raise_octave));
+    CHECK(router.route(repeat(key_f5), no_text_field) == runs(ShortcutId::raise_octave));
+    CHECK(router.route(repeat(key_f5), no_text_field) == runs(ShortcutId::raise_octave));
+    CHECK(router.route(release(key_f5), no_text_field) == nothing);
+    CHECK(router.route(repeat(key_f5), text_field) == nothing);
 }
 
 TEST_CASE("numpad / and * run the octave shortcuts once a press, and play nothing",

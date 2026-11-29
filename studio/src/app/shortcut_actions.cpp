@@ -7,11 +7,12 @@
 #include "app/song_editor.hpp"
 #include "input/note_keys.hpp"
 #include "input/shortcut_table.hpp"
+#include "pattern/pattern_editor.hpp"
 
 namespace irama_studio {
 
 void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine,
-                  CurrentInstrument& instrument) {
+                  CurrentInstrument& instrument, PatternEditor& pattern) {
     switch (id) {
     case ShortcutId::lower_octave:
         note_keys.set_octave(note_keys.octave() - 1);
@@ -31,6 +32,26 @@ void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioE
         break;
     case ShortcutId::next_instrument:
         instrument.step_forward(editor.document());
+        break;
+    case ShortcutId::cursor_left:
+    case ShortcutId::cursor_right:
+    case ShortcutId::cursor_up:
+    case ShortcutId::cursor_down:
+    case ShortcutId::previous_bar:
+    case ShortcutId::next_bar:
+    case ShortcutId::first_line:
+    case ShortcutId::last_line:
+    case ShortcutId::next_track:
+    case ShortcutId::previous_track:
+    case ShortcutId::select_left:
+    case ShortcutId::select_right:
+    case ShortcutId::select_up:
+    case ShortcutId::select_down:
+    case ShortcutId::select_previous_bar:
+    case ShortcutId::select_next_bar:
+    case ShortcutId::select_first_line:
+    case ShortcutId::select_last_line:
+        static_cast<void>(pattern.run(id, editor.document()));
         break;
     }
 }

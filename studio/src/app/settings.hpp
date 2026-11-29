@@ -18,9 +18,11 @@ inline constexpr int min_window_width = 640;
 inline constexpr int min_window_height = 400;
 /// The largest window size Studio reads from its settings, in logical pixels.
 inline constexpr int max_window_size = 16384;
-/// The range of the UI font's size, in logical pixels.
+/// The range of the UI font's size, and of the pattern grid's, in logical pixels.
 inline constexpr int min_font_size = 10;
 inline constexpr int max_font_size = 24;
+/// The pattern grid's font size until the user sets another, in logical pixels.
+inline constexpr int default_pattern_font_size = 15;
 
 /// What Studio remembers between runs, in `studio.ini`. Each member starts at its default.
 struct Settings {
@@ -31,6 +33,8 @@ struct Settings {
     bool window_maximized = false;
     /// The UI font's size, in logical pixels, before the display's scale.
     int font_size = 15;
+    /// The pattern grid's font size, in logical pixels, before the display's scale.
+    int pattern_font_size = default_pattern_font_size;
     /// The audio device's name, or empty for the system default.
     std::string audio_device{};
     /// The number of frames in each audio callback, one of `buffer_sizes`.

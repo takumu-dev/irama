@@ -10,6 +10,7 @@ namespace irama_studio {
 class AudioEngine;
 class CurrentInstrument;
 class NoteKeys;
+class PatternEditor;
 class SongEditor;
 
 /// Runs the Studio function a shortcut names, whether its chord was pressed or its menu entry
@@ -21,7 +22,8 @@ class SongEditor;
 /// \param engine The audio engine, which undo and redo send the parts they change.
 /// \param instrument The current instrument, which the instrument shortcuts step through the
 ///                   filled numbers.
+/// \param pattern The pattern editor, whose cursor the cursor shortcuts move.
 void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine,
-                  CurrentInstrument& instrument);
+                  CurrentInstrument& instrument, PatternEditor& pattern);
 
 } // namespace irama_studio

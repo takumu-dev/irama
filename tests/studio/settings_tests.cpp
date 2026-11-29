@@ -23,6 +23,7 @@ TEST_CASE("studio.ini reads back every setting it was written with", "[studio]")
         .window_height = 900,
         .window_maximized = true,
         .font_size = 18,
+        .pattern_font_size = 21,
         .audio_device = "USB Audio = Line Out",
         .buffer_size = 1024,
         .octave = 2,
@@ -35,6 +36,7 @@ TEST_CASE("studio.ini holds one key = value line for each setting", "[studio]") 
                                                        "window_height = 800\n"
                                                        "window_maximised = false\n"
                                                        "font_size = 15\n"
+                                                       "pattern_font_size = 15\n"
                                                        "audio_device =\n"
                                                        "buffer_size = 256\n"
                                                        "octave = 4\n");
@@ -75,6 +77,7 @@ TEST_CASE("a bad value in studio.ini leaves that setting alone at its default", 
                                    "window_height = 700\n"
                                    "window_maximised = true\n"
                                    "font_size = 20\n"
+                                   "pattern_font_size = 12\n"
                                    "buffer_size = 512\n"
                                    "octave = 6\n";
     const Settings good = irama_studio::parse_settings(good_lines);
@@ -83,6 +86,7 @@ TEST_CASE("a bad value in studio.ini leaves that setting alone at its default", 
                         .window_height = 700,
                         .window_maximized = true,
                         .font_size = 20,
+                        .pattern_font_size = 12,
                         .buffer_size = 512,
                         .octave = 6,
                     });
@@ -108,6 +112,8 @@ TEST_CASE("a bad value in studio.ini leaves that setting alone at its default", 
     check("window_height", {"800px", "399", "16385", "-700"}, good_but(&Settings::window_height));
     check("window_maximised", {"yes", "1", "TRUE", ""}, good_but(&Settings::window_maximized));
     check("font_size", {"9", "25", "15.5", "", "big"}, good_but(&Settings::font_size));
+    check("pattern_font_size", {"9", "25", "12.0", "", "small"},
+          good_but(&Settings::pattern_font_size));
     check("buffer_size", {"64", "300", "2048", "0", "", "256.0", "big"},
           good_but(&Settings::buffer_size));
     check("octave", {"-1", "9", "4.5", "", "high"}, good_but(&Settings::octave));
