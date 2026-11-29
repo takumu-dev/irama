@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <expected>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -172,6 +173,30 @@ TEST_CASE("the instrument edits make, clone, delete and rename instruments", "[s
         check_edit(song, irama_studio::delete_instrument(0x03), instrument_part(0x03));
     CHECK_FALSE(deleted.instrument(0x03));
     CHECK(deleted.pattern(0) == song.pattern(0));
+}
+
+TEST_CASE("an instrument's name may be empty or repeat another's", "[studio][edits]") {
+    const Document song = test_song();
+    const Document repeated =
+        check_edit(song, irama_studio::rename_instrument(0x03, "Pad"), instrument_part(0x03));
+    CHECK(held(repeated.instrument(0x02)).name == "Pad");
+    CHECK(held(repeated.instrument(0x03)).name == "Pad");
+
+    const Document emptied =
+        check_edit(song, irama_studio::rename_instrument(0x02, ""), instrument_part(0x02));
+    CHECK(held(emptied.instrument(0x02)).name.empty());
+}
+
+TEST_CASE("New and Clone fill the lowest free instrument number", "[studio][edits]") {
+    const Document song = test_song();
+    const std::optional<std::size_t> free = irama_studio::lowest_free_instrument(song);
+    REQUIRE(free == 0x04);
+    const Document made =
+        check_edit(song, irama_studio::new_instrument(0x04), instrument_part(0x04));
+    CHECK(irama_studio::lowest_free_instrument(made) == 0x05);
+    const Document cloned =
+        check_edit(made, irama_studio::clone_instrument(0x03, 0x05), instrument_part(0x05));
+    CHECK(held(cloned.instrument(0x05)).name == "Bass");
 }
 
 TEST_CASE("the instrument edits refuse numbers that are empty, filled or out of range",

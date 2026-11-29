@@ -3,6 +3,7 @@
 
 #include "app/shortcut_actions.hpp"
 
+#include "app/current_instrument.hpp"
 #include "app/sequence_actions.hpp"
 #include "app/song_editor.hpp"
 #include "input/note_keys.hpp"
@@ -10,7 +11,8 @@
 
 namespace irama_studio {
 
-void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine) {
+void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine,
+                  CurrentInstrument& instrument) {
     switch (id) {
     case ShortcutId::lower_octave:
         note_keys.set_octave(note_keys.octave() - 1);
@@ -24,6 +26,12 @@ void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioE
         break;
     case ShortcutId::redo:
         static_cast<void>(editor.redo(engine));
+        break;
+    case ShortcutId::previous_instrument:
+        instrument.step_back(editor.document());
+        break;
+    case ShortcutId::next_instrument:
+        instrument.step_forward(editor.document());
         break;
     case ShortcutId::previous_slot:
     case ShortcutId::sequence_previous_slot:

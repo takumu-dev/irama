@@ -6,6 +6,7 @@
 
 #include "app/sequence_actions.hpp"
 
+#include "app/current_instrument.hpp"
 #include "app/shortcut_actions.hpp"
 #include "app/song_editor.hpp"
 #include "audio/audio_device.hpp"
@@ -56,8 +57,9 @@ struct Studio {
     SongEditor editor;
     AudioEngine engine{std::span<const AudioBackend>{}, editor.document()};
     irama_studio::NoteKeys keys;
+    irama_studio::CurrentInstrument instrument;
 
-    void run(ShortcutId id) { irama_studio::run_shortcut(id, keys, editor, engine); }
+    void run(ShortcutId id) { irama_studio::run_shortcut(id, keys, editor, engine, instrument); }
 };
 
 // Runs a change from the current slot `from`, and checks the current slot after it, after its undo

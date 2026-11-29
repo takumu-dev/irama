@@ -8,6 +8,7 @@
 namespace irama_studio {
 
 class AudioEngine;
+class CurrentInstrument;
 class NoteKeys;
 class SongEditor;
 
@@ -19,6 +20,9 @@ class SongEditor;
 /// \param editor The song, which undo and redo step through and the slot shortcuts edit, with its
 ///               current slot.
 /// \param engine The audio engine, which every change sends the parts it changed.
-void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine);
+/// \param instrument The current instrument, which the instrument shortcuts step through the
+///                   filled numbers.
+void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine,
+                  CurrentInstrument& instrument);
 
 } // namespace irama_studio

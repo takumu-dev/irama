@@ -5,10 +5,12 @@
 // away, so ImGui's own checks, and every sanitizer, watch the drawing code, where the smoke test
 // can't run.
 
+#include "app/current_instrument.hpp"
 #include "app/sequence_actions.hpp"
 #include "app/song_editor.hpp"
 #include "audio/audio_device.hpp"
 #include "audio/audio_engine.hpp"
+#include "doc/document.hpp"
 #include "doc/edits.hpp"
 #include "document_builder.hpp"
 #include "ui/flags.hpp"
@@ -29,6 +31,8 @@
 
 using irama_studio::AudioBackend;
 using irama_studio::AudioEngine;
+using irama_studio::CurrentInstrument;
+using irama_studio::Document;
 using irama_studio::SongEditor;
 
 namespace {
@@ -96,11 +100,12 @@ TEST_CASE("every window draws over a test song for a few frames with no window o
     AudioEngine engine{std::span<const AudioBackend>{}, editor.document()};
     irama_studio::Workspace workspace;
     irama_studio::StatusBar status;
+    CurrentInstrument current;
     status.clipping = true;
     for (int frame = 0; frame < frames; ++frame) {
         INFO("frame " << frame);
         ImGui::NewFrame();
-        CHECK(workspace.draw(status, engine, editor));
+        CHECK(workspace.draw(status, engine, editor, current));
         bool about_open = true;
         irama_studio::draw_about(about_open);
         HeadlessContext::render();
@@ -113,7 +118,11 @@ TEST_CASE("every window draws over a test song for a few frames with no window o
                      engine);
         editor.apply(irama_studio::delete_instrument(0x40), engine);
         status.refusal = editor.refusal();
-
+        // The Instruments window's actions, and a current instrument that moves through the list.
+        current.choose(0x02);
+        current.clone(editor, engine);
+        current.step_forward(editor.document());
+        status.instrument = current.number();
         // And the Sequence window a slot it made, on another current slot.
         irama_studio::run_slot_action(irama_studio::SlotAction::insert, editor, engine);
         editor.set_slot(static_cast<std::size_t>(frame));
@@ -127,10 +136,33 @@ TEST_CASE("the Instrument window draws an emptied instrument 01", "[studio][fram
     REQUIRE(editor.apply(irama_studio::delete_instrument(0x01), engine));
     irama_studio::Workspace workspace;
     irama_studio::StatusBar status;
+    CurrentInstrument current;
     for (int frame = 0; frame < frames; ++frame) {
         ImGui::NewFrame();
-        CHECK(workspace.draw(status, engine, editor));
+        CHECK(workspace.draw(status, engine, editor, current));
         HeadlessContext::render();
         CHECK(ImGui::GetCurrentContext()->ErrorCountCurrentFrame == 0);
+    }
+}
+
+TEST_CASE("the Instruments window draws every number filled, and the last one current",
+          "[studio][frames]") {
+    const HeadlessContext context;
+    SongEditor editor;
+    AudioEngine engine{std::span<const AudioBackend>{}, editor.document()};
+    CurrentInstrument current;
+    while (CurrentInstrument::can_add(editor.document())) {
+        REQUIRE(current.add(editor, engine));
+    }
+    REQUIRE(current.number() == 0xFE);
+    irama_studio::Workspace workspace;
+    irama_studio::StatusBar status;
+    for (int frame = 0; frame < frames; ++frame) {
+        ImGui::NewFrame();
+        CHECK(workspace.draw(status, engine, editor, current));
+        HeadlessContext::render();
+        CHECK(ImGui::GetCurrentContext()->ErrorCountCurrentFrame == 0);
+        // The list follows the current instrument back to the top.
+        current.choose(Document::first_instrument + static_cast<std::size_t>(frame));
     }
 }

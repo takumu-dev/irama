@@ -3,6 +3,7 @@
 
 #include "views/instrument_window.hpp"
 
+#include "app/current_instrument.hpp"
 #include "app/song_editor.hpp"
 #include "doc/document.hpp"
 #include "doc/edits.hpp"
@@ -13,6 +14,7 @@
 #include <irama/engine/param/param_descriptor.hpp>
 
 #include <imgui.h>
+#include <imgui_stdlib.h>
 
 #include <algorithm>
 #include <cmath>
@@ -71,24 +73,51 @@ namespace {
 
 InstrumentWindow::InstrumentWindow() : groups_(group_params(instrument_table())) {}
 
-void InstrumentWindow::draw(bool& open, SongEditor& editor, AudioEngine& engine) {
+void InstrumentWindow::draw(bool& open, SongEditor& editor, AudioEngine& engine,
+                            CurrentInstrument& current) {
     if (!open) {
         return;
     }
     if (ImGui::Begin(instrument_window_title, &open)) {
-        const std::optional<Instrument>& instrument =
-            editor.document().instrument(edited_instrument);
+        const std::size_t number = current.number();
+        const std::optional<Instrument>& instrument = editor.document().instrument(number);
         if (!instrument) {
-            ImGui::TextDisabled("Instrument %02zX is empty", edited_instrument);
+            naming_.reset();
+            ImGui::TextDisabled("Instrument %02zX is empty", number);
+            if (ImGui::Button("New")) {
+                current.fill(editor, engine);
+            }
         } else {
-            draw_groups(*instrument, editor, engine);
+            draw_name(number, *instrument, editor, engine);
+            draw_groups(number, *instrument, editor, engine);
         }
     }
     ImGui::End();
 }
 
-void InstrumentWindow::draw_groups(const Instrument& instrument, SongEditor& editor,
-                                   AudioEngine& engine) {
+void InstrumentWindow::draw_name(std::size_t number, const Instrument& instrument,
+                                 SongEditor& editor, AudioEngine& engine) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("%02zX", number);
+    ImGui::SameLine();
+    // The field shows the Document's name until it takes focus, then the name being typed, which
+    // goes to the instrument it was typed for, even if another one has become current meanwhile.
+    if (!naming_) {
+        name_ = instrument.name;
+    }
+    ImGui::InputText("Name", &name_);
+    if (ImGui::IsItemDeactivatedAfterEdit() && naming_) {
+        editor.apply(rename_instrument(*naming_, name_), engine);
+    }
+    if (!ImGui::IsItemActive()) {
+        naming_.reset();
+    } else if (!naming_) {
+        naming_ = number;
+    }
+}
+
+void InstrumentWindow::draw_groups(std::size_t number, const Instrument& instrument,
+                                   SongEditor& editor, AudioEngine& engine) {
     for (const ParamGroup& group : groups_) {
         const std::string title{group.title};
         if (!ImGui::CollapsingHeader(title.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -102,7 +131,7 @@ void InstrumentWindow::draw_groups(const Instrument& instrument, SongEditor& edi
             const std::optional<float> changed = draw_param(*param, instrument.value(param->id));
             const bool released = ImGui::IsItemDeactivated();
             if (changed) {
-                editor.apply(set_instrument_value(edited_instrument, param->id, *changed), engine);
+                editor.apply(set_instrument_value(number, param->id, *changed), engine);
             }
             if (released || (changed && one_shot)) {
                 editor.end_gesture();

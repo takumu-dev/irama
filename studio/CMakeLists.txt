@@ -36,6 +36,7 @@ set_source_files_properties(src/audio/miniaudio.cpp PROPERTIES SKIP_LINTING ON)
 add_library(irama_studio_core STATIC
     src/app/application.cpp
     src/app/config_files.cpp
+    src/app/current_instrument.cpp
     src/app/options.cpp
     src/app/sequence_actions.cpp
     src/app/settings.cpp
@@ -67,6 +68,7 @@ add_library(irama_studio_core STATIC
     src/views/audio_window.cpp
     src/views/instrument_layout.cpp
     src/views/instrument_window.cpp
+    src/views/instruments_window.cpp
     src/views/sequence_window.cpp
     src/views/status_bar.cpp
     src/views/workspace.cpp

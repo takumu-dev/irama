@@ -268,3 +268,13 @@ TEST_CASE("numpad / lowers the keyboard octave and numpad * raises it, as global
     CHECK(raise.context == ShortcutContext::global);
     CHECK(irama_studio::chords_text(raise) == "Numpad *");
 }
+
+TEST_CASE("numpad - and + step the current instrument, as global shortcuts",
+          "[studio][shortcuts]") {
+    const Shortcut& previous = irama_studio::find_shortcut(ShortcutId::previous_instrument);
+    CHECK(previous.context == ShortcutContext::global);
+    CHECK(irama_studio::chords_text(previous) == "Numpad -");
+    const Shortcut& next = irama_studio::find_shortcut(ShortcutId::next_instrument);
+    CHECK(next.context == ShortcutContext::global);
+    CHECK(irama_studio::chords_text(next) == "Numpad +");
+}

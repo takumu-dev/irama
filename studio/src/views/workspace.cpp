@@ -10,6 +10,7 @@
 #include "views/about.hpp"
 #include "views/audio_window.hpp"
 #include "views/instrument_window.hpp"
+#include "views/instruments_window.hpp"
 #include "views/sequence_window.hpp"
 #include "views/status_bar.hpp"
 
@@ -25,12 +26,14 @@ namespace {
 
 // The share of the main window's width that the Sequence window takes on the left.
 constexpr float sequence_share = 0.2F;
-
-// The share of the rest that the Instrument window takes, beside the Audio window.
+// The share of the rest that the Instrument window takes, beside the Instruments and Audio windows.
 constexpr float instrument_share = 2.0F / 3.0F;
+// The share of the right-hand column's height that the Instruments window takes, above the Audio
+// window.
+constexpr float instruments_share = 0.6F;
 
 // Lays out the dock space with no saved layout: the Sequence window on the left, the Instrument
-// window in the middle, and the Audio window on the right.
+// window in the middle, and on the right the Instruments window above the Audio window.
 void build_default_layout(ImGuiID dock_space) {
     ImGui::DockBuilderRemoveNode(dock_space);
     ImGui::DockBuilderAddNode(dock_space, ImGuiDockNodeFlags_DockSpace);
@@ -41,9 +44,13 @@ void build_default_layout(ImGuiID dock_space) {
     ImGuiID middle = 0;
     ImGuiID right = 0;
     ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, instrument_share, &middle, &right);
+    ImGuiID right_top = 0;
+    ImGuiID right_bottom = 0;
+    ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, instruments_share, &right_top, &right_bottom);
     ImGui::DockBuilderDockWindow(sequence_window_title, left);
     ImGui::DockBuilderDockWindow(instrument_window_title, middle);
-    ImGui::DockBuilderDockWindow(audio_window_title, right);
+    ImGui::DockBuilderDockWindow(instruments_window_title, right_top);
+    ImGui::DockBuilderDockWindow(audio_window_title, right_bottom);
     ImGui::DockBuilderFinish(dock_space);
 }
 
@@ -86,7 +93,8 @@ void build_default_layout(ImGuiID dock_space) {
 
 } // namespace
 
-bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor) {
+bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor,
+                     CurrentInstrument& current) {
     bool keep_running = true;
     chosen_shortcut_.reset();
     if (ImGui::BeginMainMenuBar()) {
@@ -127,7 +135,8 @@ bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor)
     ImGui::DockSpaceOverViewport(dock_space);
 
     sequence_.draw(sequence_open_, editor, engine);
-    instrument_.draw(instrument_open_, editor, engine);
+    instruments_.draw(instruments_open_, editor, engine, current);
+    instrument_.draw(instrument_open_, editor, engine, current);
     draw_audio_window(audio_open_, audio_window_, engine);
     draw_about(about_open_);
     return keep_running;
@@ -142,6 +151,7 @@ void Workspace::draw_window_menus(AudioEngine& engine, SongEditor& editor) {
     }
     if (ImGui::BeginMenu("View")) {
         ImGui::MenuItem(sequence_window_title, nullptr, &sequence_open_);
+        ImGui::MenuItem(instruments_window_title, nullptr, &instruments_open_);
         ImGui::MenuItem(instrument_window_title, nullptr, &instrument_open_);
         ImGui::MenuItem(audio_window_title, nullptr, &audio_open_);
         ImGui::EndMenu();
