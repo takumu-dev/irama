@@ -379,7 +379,7 @@ TEST_CASE("the cursor keys run only while the Pattern window has focus", "[studi
              key_tab,
          }) {
         CAPTURE(key);
-        CHECK_FALSE(router.route({.key = key}, KeyFocus{}).shortcut);
+        CHECK(router.route({.key = key}, KeyFocus{}).shortcut == std::nullopt);
         static_cast<void>(router.route({.key = key, .down = false}, KeyFocus{}));
         CHECK(router.route({.key = key}, pattern_focus).shortcut);
         static_cast<void>(router.route({.key = key, .down = false}, pattern_focus));

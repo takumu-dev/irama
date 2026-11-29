@@ -68,6 +68,16 @@ constexpr std::array cursor_shortcuts{
     },
 };
 
+// The cursor shortcut with the ID `id`, if it is one.
+[[nodiscard]] std::optional<CursorShortcut> find_cursor_shortcut(ShortcutId id) {
+    for (const CursorShortcut& shortcut : cursor_shortcuts) {
+        if (shortcut.id == id) {
+            return shortcut;
+        }
+    }
+    return std::nullopt;
+}
+
 // Fits a place in the grid to the song's tracks and to a pattern of `lines` lines.
 [[nodiscard]] GridPosition fit_position(GridPosition position, const Document& document,
                                         std::size_t lines) {
@@ -234,11 +244,11 @@ void PatternEditor::move(CursorMove where, bool select, const Document& document
 }
 
 bool PatternEditor::run(ShortcutId id, const Document& document) {
-    const auto* const found = std::ranges::find(cursor_shortcuts, id, &CursorShortcut::id);
-    if (found == cursor_shortcuts.end()) {
+    const std::optional<CursorShortcut> shortcut = find_cursor_shortcut(id);
+    if (!shortcut) {
         return false;
     }
-    move(found->move, found->select, document);
+    move(shortcut->move, shortcut->select, document);
     return true;
 }
 

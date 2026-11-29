@@ -43,16 +43,16 @@ GridLayout::GridLayout(const std::vector<Track>& tracks, float font_size, float 
             }
             for (std::size_t field = 0; field < field_count(tracks.at(track), column); ++field) {
                 const FieldKind kind = field_kind(tracks.at(track), column, field);
-                const float width = static_cast<float>(char_count(kind)) * character_width;
+                const float text_width = static_cast<float>(char_count(kind)) * character_width;
                 fields_.push_back({
                     .track = track,
                     .column = column,
                     .field = field,
                     .kind = kind,
                     .x = std::round(field_x),
-                    .width = width,
+                    .width = text_width,
                 });
-                field_x += width + field_space;
+                field_x += text_width + field_space;
             }
         }
         // The space after the last field is the track's padding alone.
