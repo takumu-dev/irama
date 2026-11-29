@@ -28,6 +28,14 @@ enum class ShortcutId : std::uint8_t {
     raise_octave,
     undo,
     redo,
+    previous_slot,
+    next_slot,
+    sequence_previous_slot,
+    sequence_next_slot,
+    insert_slot,
+    delete_slot,
+    move_slot_up,
+    move_slot_down,
 };
 
 /// One entry of the shortcut table: a named Studio function, where it works, and the chords that

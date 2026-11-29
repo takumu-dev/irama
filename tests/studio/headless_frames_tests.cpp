@@ -5,6 +5,7 @@
 // away, so ImGui's own checks, and every sanitizer, watch the drawing code, where the smoke test
 // can't run.
 
+#include "app/sequence_actions.hpp"
 #include "app/song_editor.hpp"
 #include "audio/audio_device.hpp"
 #include "audio/audio_engine.hpp"
@@ -23,6 +24,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include <cstddef>
 #include <span>
 
 using irama_studio::AudioBackend;
@@ -111,6 +113,10 @@ TEST_CASE("every window draws over a test song for a few frames with no window o
                      engine);
         editor.apply(irama_studio::delete_instrument(0x40), engine);
         status.refusal = editor.refusal();
+
+        // And the Sequence window a slot it made, on another current slot.
+        irama_studio::run_slot_action(irama_studio::SlotAction::insert, editor, engine);
+        editor.set_slot(static_cast<std::size_t>(frame));
     }
 }
 

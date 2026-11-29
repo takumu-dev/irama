@@ -16,8 +16,9 @@ class SongEditor;
 ///
 /// \param id The shortcut.
 /// \param note_keys The note keys, whose keyboard octave the octave shortcuts step.
-/// \param editor The song, which undo and redo step through.
-/// \param engine The audio engine, which undo and redo send the parts they change.
+/// \param editor The song, which undo and redo step through and the slot shortcuts edit, with its
+///               current slot.
+/// \param engine The audio engine, which every change sends the parts it changed.
 void run_shortcut(ShortcutId id, NoteKeys& note_keys, SongEditor& editor, AudioEngine& engine);
 
 } // namespace irama_studio

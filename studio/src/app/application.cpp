@@ -222,9 +222,9 @@ class SettingsFiles {
 
 // Routes a key going down or up: runs its shortcut, or sends its note message. A text field takes
 // the key while ImGui takes typed text, so Ctrl+Z there undoes its typing, not an edit.
-void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, SongEditor& editor,
-                AudioEngine& engine) {
-    const KeyFocus focus{.text_field = ImGui::GetIO().WantTextInput};
+void handle_key(const SDL_KeyboardEvent& key, std::optional<ShortcutContext> window,
+                KeyRouter& router, SongEditor& editor, AudioEngine& engine) {
+    const KeyFocus focus{.text_field = ImGui::GetIO().WantTextInput, .window = window};
     const RoutedKey routed = router.route(key_event(key), focus);
     if (routed.shortcut) {
         run_shortcut(*routed.shortcut, router.note_keys(), editor, engine);
@@ -235,9 +235,10 @@ void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, SongEditor& edi
 }
 
 // Handles the events waiting in SDL's queue, and returns false once the user has asked to quit.
+// Keys go to the shortcuts of `focused`, the context of the window that had focus.
 [[nodiscard]] bool handle_events(SDL_Window* window, float font_size, Settings& settings,
-                                 SettingsFiles& files, KeyRouter& router, SongEditor& editor,
-                                 AudioEngine& engine) {
+                                 SettingsFiles& files, std::optional<ShortcutContext> focused,
+                                 KeyRouter& router, SongEditor& editor, AudioEngine& engine) {
     bool keep_running = true;
     SDL_Event event{};
     while (SDL_PollEvent(&event)) {
@@ -247,7 +248,7 @@ void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, SongEditor& edi
         if (event.type == SDL_EVENT_QUIT || closed) {
             keep_running = false;
         } else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
-            handle_key(event.key, router, editor, engine);
+            handle_key(event.key, focused, router, editor, engine);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             router.pointer_pressed();
         } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -417,7 +418,8 @@ int run(const Options& options) {
         if ((SDL_GetWindowFlags(window) & hidden) != 0) {
             SDL_WaitEventTimeout(nullptr, hidden_wait_ms);
         }
-        if (!handle_events(window, font_size, settings, files, router, editor, engine)) {
+        if (!handle_events(window, font_size, settings, files, workspace.focused_context(), router,
+                           editor, engine)) {
             running = false;
         }
         engine.flush();

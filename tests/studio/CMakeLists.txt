@@ -25,6 +25,8 @@ add_executable(irama_studio_tests
     play_tests.cpp
     random_edits_tests.cpp
     sent_song_tests.cpp
+    sequence_actions_tests.cpp
+    sequence_edits_tests.cpp
     settings_tests.cpp
     shortcut_actions_tests.cpp
     shortcut_table_tests.cpp

@@ -6,6 +6,7 @@
 #include "input/shortcut_table.hpp"
 #include "views/audio_window.hpp"
 #include "views/instrument_window.hpp"
+#include "views/sequence_window.hpp"
 
 #include <optional>
 
@@ -33,9 +34,19 @@ class Workspace {
     /// \return The shortcut whose menu entry the user chose on the latest frame, if any.
     [[nodiscard]] std::optional<ShortcutId> chosen_shortcut() const { return chosen_shortcut_; }
 
+    /// \return The shortcut context of the window that had the keyboard's focus on the latest
+    ///         frame, if it has one.
+    [[nodiscard]] std::optional<ShortcutContext> focused_context() const;
+
   private:
+    // Draws the menus of the windows: the Sequence menu, and the View menu that shows and hides
+    // them.
+    void draw_window_menus(AudioEngine& engine, SongEditor& editor);
+
     InstrumentWindow instrument_;
+    SequenceWindow sequence_;
     bool instrument_open_ = true;
+    bool sequence_open_ = true;
     bool audio_open_ = true;
     bool about_open_ = false;
     AudioWindow audio_window_;
