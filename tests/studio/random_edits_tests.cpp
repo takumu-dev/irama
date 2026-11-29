@@ -10,6 +10,7 @@
 #include "doc/document.hpp"
 #include "doc/edit_scope.hpp"
 #include "doc/edits.hpp"
+#include "doc/sequence_edits.hpp"
 #include "doc/undo_history.hpp"
 #include "document_builder.hpp"
 #include <irama/engine/param/param_descriptor.hpp>
@@ -44,6 +45,8 @@ constexpr std::array<std::string_view, 4> names{"A", "B", "Intro", ""};
 constexpr std::size_t instruments = 6;
 constexpr std::array<std::size_t, 4> patterns{0, 1, 2, 7};
 constexpr std::size_t lines = 18;
+// A few slots past the test song's 4, so slot edits are sometimes refused.
+constexpr std::size_t slots = 6;
 
 class RandomEdits {
   public:
@@ -57,6 +60,8 @@ class RandomEdits {
 
     [[nodiscard]] std::size_t instrument() { return 1 + below(instruments); }
 
+    [[nodiscard]] std::size_t slot() { return below(slots); }
+
     [[nodiscard]] SongParameter parameter() {
         const auto min = static_cast<float>(below(3));
         const auto max = static_cast<float>(below(3));
@@ -64,7 +69,7 @@ class RandomEdits {
     }
 
     [[nodiscard]] Edit edit() {
-        switch (below(15)) {
+        switch (below(25)) {
         case 0:
             return irama_studio::set_title(name());
         case 1:
@@ -95,6 +100,26 @@ class RandomEdits {
             return irama_studio::delete_instrument(instrument());
         case 13:
             return irama_studio::rename_instrument(instrument(), name());
+        case 14:
+            return irama_studio::insert_slot(slot());
+        case 15:
+            return irama_studio::repeat_slot(slot());
+        case 16:
+            return irama_studio::clone_slot(slot());
+        case 17:
+            return irama_studio::delete_slot(slot());
+        case 18:
+            return irama_studio::move_slot(slot(), slot());
+        case 19:
+            return irama_studio::set_slot_pattern(slot(), patterns.at(below(patterns.size())));
+        case 20:
+            return irama_studio::delete_unused_patterns();
+        case 21:
+            return irama_studio::add_section(slot(), name());
+        case 22:
+            return irama_studio::rename_section(slot(), name());
+        case 23:
+            return irama_studio::remove_section(slot());
         default: {
             const irama::ParamDescriptor& param =
                 irama::instrument_params.at(below(irama::instrument_params.size()));

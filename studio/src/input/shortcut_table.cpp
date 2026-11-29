@@ -27,6 +27,14 @@ constexpr std::array redo_chords{
 };
 constexpr std::array previous_instrument_chords{Chord{.key = Key::keypad_minus}};
 constexpr std::array next_instrument_chords{Chord{.key = Key::keypad_plus}};
+constexpr std::array previous_slot_chords{Chord{.key = Key::page_up, .modifiers = {.ctrl = true}}};
+constexpr std::array next_slot_chords{Chord{.key = Key::page_down, .modifiers = {.ctrl = true}}};
+constexpr std::array sequence_previous_slot_chords{Chord{.key = Key::up}};
+constexpr std::array sequence_next_slot_chords{Chord{.key = Key::down}};
+constexpr std::array insert_slot_chords{Chord{.key = Key::insert}};
+constexpr std::array delete_slot_chords{Chord{.key = Key::delete_key}};
+constexpr std::array move_slot_up_chords{Chord{.key = Key::up, .modifiers = {.ctrl = true}}};
+constexpr std::array move_slot_down_chords{Chord{.key = Key::down, .modifiers = {.ctrl = true}}};
 
 // A cursor key alone moves the cursor, and with Shift grows the selection as it moves.
 constexpr std::array left_chords{Chord{.key = Key::left}};
@@ -118,6 +126,60 @@ constexpr std::array table{
     cursor_shortcut(ShortcutId::select_next_bar, "Select to next bar", shift_page_down_chords),
     cursor_shortcut(ShortcutId::select_first_line, "Select to first line", shift_home_chords),
     cursor_shortcut(ShortcutId::select_last_line, "Select to last line", shift_end_chords),
+    Shortcut{
+        .id = ShortcutId::previous_slot,
+        .name = "Previous slot",
+        .context = ShortcutContext::global,
+        .chords = previous_slot_chords,
+        .repeats = true,
+    },
+    Shortcut{
+        .id = ShortcutId::next_slot,
+        .name = "Next slot",
+        .context = ShortcutContext::global,
+        .chords = next_slot_chords,
+        .repeats = true,
+    },
+    Shortcut{
+        .id = ShortcutId::sequence_previous_slot,
+        .name = "Previous slot",
+        .context = ShortcutContext::sequence,
+        .chords = sequence_previous_slot_chords,
+        .repeats = true,
+    },
+    Shortcut{
+        .id = ShortcutId::sequence_next_slot,
+        .name = "Next slot",
+        .context = ShortcutContext::sequence,
+        .chords = sequence_next_slot_chords,
+        .repeats = true,
+    },
+    Shortcut{
+        .id = ShortcutId::insert_slot,
+        .name = "Insert slot",
+        .context = ShortcutContext::sequence,
+        .chords = insert_slot_chords,
+    },
+    Shortcut{
+        .id = ShortcutId::delete_slot,
+        .name = "Delete slot",
+        .context = ShortcutContext::sequence,
+        .chords = delete_slot_chords,
+    },
+    Shortcut{
+        .id = ShortcutId::move_slot_up,
+        .name = "Move slot up",
+        .context = ShortcutContext::sequence,
+        .chords = move_slot_up_chords,
+        .repeats = true,
+    },
+    Shortcut{
+        .id = ShortcutId::move_slot_down,
+        .name = "Move slot down",
+        .context = ShortcutContext::sequence,
+        .chords = move_slot_down_chords,
+        .repeats = true,
+    },
 };
 
 // find_shortcut() finds each entry at its ID's place.

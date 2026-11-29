@@ -240,6 +240,7 @@ void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, Workspace& work
 }
 
 // Handles the events waiting in SDL's queue, and returns false once the user has asked to quit.
+// Keys go to the shortcuts of `focused`, the context of the window that had focus.
 [[nodiscard]] bool handle_events(SDL_Window* window, float font_size, Settings& settings,
                                  SettingsFiles& files, KeyRouter& router, Workspace& workspace,
                                  SongEditor& editor, AudioEngine& engine,

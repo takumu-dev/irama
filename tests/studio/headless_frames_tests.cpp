@@ -6,6 +6,7 @@
 // can't run.
 
 #include "app/current_instrument.hpp"
+#include "app/sequence_actions.hpp"
 #include "app/song_editor.hpp"
 #include "audio/audio_device.hpp"
 #include "audio/audio_engine.hpp"
@@ -218,6 +219,10 @@ TEST_CASE("every window draws over a test song for a few frames with no window o
         current.clone(editor, engine);
         current.step_forward(editor.document());
         status.instrument = current.number();
+        // And the Sequence window a slot it made, on another current slot.
+        irama_studio::PatternEditor& pattern = workspace.pattern_editor();
+        irama_studio::run_slot_action(irama_studio::SlotAction::insert, editor, engine, pattern);
+        pattern.set_slot(static_cast<std::size_t>(frame), editor.document());
     }
 }
 

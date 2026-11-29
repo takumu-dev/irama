@@ -47,6 +47,7 @@ add_library(irama_studio_core STATIC
     src/app/config_files.cpp
     src/app/current_instrument.cpp
     src/app/options.cpp
+    src/app/sequence_actions.cpp
     src/app/settings.cpp
     src/app/shortcut_actions.cpp
     src/app/song_editor.cpp
@@ -62,6 +63,7 @@ add_library(irama_studio_core STATIC
     src/doc/edits.cpp
     src/doc/limits.cpp
     src/doc/part_copies.cpp
+    src/doc/sequence_edits.cpp
     src/doc/undo_history.cpp
     src/input/chord.cpp
     src/input/key_map.cpp
@@ -80,6 +82,7 @@ add_library(irama_studio_core STATIC
     src/views/instrument_window.cpp
     src/views/instruments_window.cpp
     src/views/pattern_window.cpp
+    src/views/sequence_window.cpp
     src/views/status_bar.cpp
     src/views/workspace.cpp
     ${font_sources}

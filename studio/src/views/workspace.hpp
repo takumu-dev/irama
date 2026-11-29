@@ -10,6 +10,7 @@
 #include "views/instrument_window.hpp"
 #include "views/instruments_window.hpp"
 #include "views/pattern_window.hpp"
+#include "views/sequence_window.hpp"
 
 #include <optional>
 
@@ -53,13 +54,19 @@ class Workspace {
     [[nodiscard]] std::optional<ShortcutContext> focus() const;
 
   private:
+    // Draws the menus of the windows: the Sequence menu, and the View menu that shows and hides
+    // them.
+    void draw_window_menus(AudioEngine& engine, SongEditor& editor);
+
     PatternEditor pattern_editor_;
     PatternWindow pattern_;
     bool pattern_open_ = true;
     InstrumentsWindow instruments_;
     bool instruments_open_ = true;
     InstrumentWindow instrument_;
+    SequenceWindow sequence_;
     bool instrument_open_ = true;
+    bool sequence_open_ = true;
     bool audio_open_ = true;
     bool about_open_ = false;
     AudioWindow audio_window_;
