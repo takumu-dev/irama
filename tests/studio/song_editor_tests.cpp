@@ -14,6 +14,7 @@
 #include "input/key_router.hpp"
 #include "input/note_keys.hpp"
 #include "input/shortcut_table.hpp"
+#include "pattern/pattern_editor.hpp"
 #include <irama/engine/voice/instrument.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -74,10 +75,11 @@ TEST_CASE("the undo and redo shortcuts step through the history", "[studio][edit
     AudioEngine engine{std::span<const AudioBackend>{}, editor.document()};
     irama_studio::NoteKeys keys;
     irama_studio::CurrentInstrument instrument;
+    irama_studio::PatternEditor pattern;
     REQUIRE(editor.apply(irama_studio::set_title("Titled"), engine));
-    irama_studio::run_shortcut(ShortcutId::undo, keys, editor, engine, instrument);
+    irama_studio::run_shortcut(ShortcutId::undo, keys, editor, engine, instrument, pattern);
     CHECK(editor.document().info().metadata.title.empty());
-    irama_studio::run_shortcut(ShortcutId::redo, keys, editor, engine, instrument);
+    irama_studio::run_shortcut(ShortcutId::redo, keys, editor, engine, instrument, pattern);
     CHECK(editor.document().info().metadata.title == "Titled");
 }
 

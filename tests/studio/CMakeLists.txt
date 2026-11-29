@@ -13,6 +13,8 @@ add_executable(irama_studio_tests
     document_tests.cpp
     edit_helper.cpp
     edits_tests.cpp
+    grid_fields_tests.cpp
+    grid_layout_tests.cpp
     headless_frames_tests.cpp
     heartbeat_watch_tests.cpp
     instrument_layout_tests.cpp
@@ -23,6 +25,7 @@ add_executable(irama_studio_tests
     note_keys_tests.cpp
     options_tests.cpp
     param_text_tests.cpp
+    pattern_editor_tests.cpp
     play_tests.cpp
     random_edits_tests.cpp
     sent_song_tests.cpp
