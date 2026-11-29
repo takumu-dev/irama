@@ -67,6 +67,19 @@ void press_chord(NoteKeys& keys, AudioEngine& engine) {
     }
 }
 
+// Releases the chord's keys, sends the note-offs they send to the engine, and returns the
+// instrument each note-off names.
+[[nodiscard]] std::vector<int> release_chord(NoteKeys& keys, AudioEngine& engine) {
+    std::vector<int> instruments;
+    for (const int key : chord_keys) {
+        if (const std::optional message = keys.release(key)) {
+            instruments.push_back(message->instrument);
+            engine.send(*message);
+        }
+    }
+    return instruments;
+}
+
 // The peak the chord plays at, once a change has had time to glide through.
 [[nodiscard]] float settled_peak(AudioEngine& engine) {
     REQUIRE(render_for(engine, 0.05));
@@ -123,6 +136,38 @@ TEST_CASE("note keys go silent after release-all on the Null backend", "[studio]
 
     engine.close();
     CHECK_FALSE(engine.is_open());
+}
+
+TEST_CASE("note keys play nothing on an empty current instrument", "[studio][play]") {
+    SongEditor editor;
+    AudioEngine engine{null_backend, editor.document()};
+    REQUIRE(engine.open());
+    NoteKeys keys;
+    keys.set_instrument(0x05);
+    press_chord(keys, engine);
+    REQUIRE(render_for(engine, 0.2));
+    CHECK(engine.active_voices() == 0);
+    CHECK(engine.take_output_peak() == 0.0F);
+}
+
+TEST_CASE("a key held while the current instrument changes ends its note on the instrument it "
+          "started",
+          "[studio][play]") {
+    SongEditor editor;
+    AudioEngine engine{null_backend, editor.document()};
+    REQUIRE(editor.apply(irama_studio::new_instrument(0x02), engine));
+    REQUIRE(engine.open());
+    NoteKeys keys;
+    press_chord(keys, engine);
+    REQUIRE(render_for(engine, 0.1));
+    REQUIRE(engine.active_voices() == 3);
+
+    // Released on instrument 02, the keys still end the notes they started on 01, whose voices
+    // are gone once their 0.2 s release has passed.
+    keys.set_instrument(0x02);
+    CHECK(release_chord(keys, engine) == std::vector{0x01, 0x01, 0x01});
+    REQUIRE(render_for(engine, 0.4));
+    CHECK(engine.active_voices() == 0);
 }
 
 TEST_CASE("note keys do nothing while no device is open", "[studio][play]") {
