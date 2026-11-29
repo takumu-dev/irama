@@ -243,6 +243,14 @@ DocumentBuilder& DocumentBuilder::instrument(std::size_t number, std::string nam
     return *this;
 }
 
+DocumentBuilder& DocumentBuilder::without_instrument(std::size_t number) {
+    write([number](EditScope& scope) -> Outcome {
+        scope.instrument(number).reset();
+        return {};
+    });
+    return *this;
+}
+
 DocumentBuilder& DocumentBuilder::metadata(Metadata metadata) {
     write([metadata = std::move(metadata)](EditScope& scope) -> Outcome {
         scope.info().metadata = metadata;

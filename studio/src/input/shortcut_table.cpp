@@ -24,6 +24,8 @@ constexpr std::array redo_chords{
     Chord{.character = 'y', .modifiers = {.ctrl = true}},
     Chord{.character = 'z', .modifiers = {.ctrl = true, .shift = true}},
 };
+constexpr std::array previous_instrument_chords{Chord{.key = Key::keypad_minus}};
+constexpr std::array next_instrument_chords{Chord{.key = Key::keypad_plus}};
 
 constexpr std::array table{
     Shortcut{
@@ -49,6 +51,18 @@ constexpr std::array table{
         .name = "Redo",
         .context = ShortcutContext::global,
         .chords = redo_chords,
+    },
+    Shortcut{
+        .id = ShortcutId::previous_instrument,
+        .name = "Previous instrument",
+        .context = ShortcutContext::global,
+        .chords = previous_instrument_chords,
+    },
+    Shortcut{
+        .id = ShortcutId::next_instrument,
+        .name = "Next instrument",
+        .context = ShortcutContext::global,
+        .chords = next_instrument_chords,
     },
 };
 

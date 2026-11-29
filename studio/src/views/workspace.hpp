@@ -6,12 +6,14 @@
 #include "input/shortcut_table.hpp"
 #include "views/audio_window.hpp"
 #include "views/instrument_window.hpp"
+#include "views/instruments_window.hpp"
 
 #include <optional>
 
 namespace irama_studio {
 
 class AudioEngine;
+class CurrentInstrument;
 class SongEditor;
 struct StatusBar;
 
@@ -24,8 +26,12 @@ class Workspace {
     /// \param status What the status bar shows, and where it puts what the user asks of it.
     /// \param engine The audio engine, which the Audio window describes and every edit sends the
     ///               parts it changes.
-    /// \param editor The song, which the Instrument window edits and the Edit menu steps through.
-    [[nodiscard]] bool draw(StatusBar& status, AudioEngine& engine, SongEditor& editor);
+    /// \param editor The song, which the Instruments and Instrument windows edit and the Edit menu
+    ///               steps through.
+    /// \param current The current instrument, which the Instruments window chooses and the
+    ///                Instrument window shows.
+    [[nodiscard]] bool draw(StatusBar& status, AudioEngine& engine, SongEditor& editor,
+                            CurrentInstrument& current);
 
     /// \return The Audio window, with what the user asked of it on the latest frame.
     [[nodiscard]] const AudioWindow& audio_window() const { return audio_window_; }
@@ -34,6 +40,8 @@ class Workspace {
     [[nodiscard]] std::optional<ShortcutId> chosen_shortcut() const { return chosen_shortcut_; }
 
   private:
+    InstrumentsWindow instruments_;
+    bool instruments_open_ = true;
     InstrumentWindow instrument_;
     bool instrument_open_ = true;
     bool audio_open_ = true;

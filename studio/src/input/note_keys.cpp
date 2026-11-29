@@ -5,11 +5,14 @@
 
 #include "input/key_map.hpp"
 #include "input/note_message.hpp"
+#include <irama/engine/base/assertion.hpp>
 #include <irama/engine/base/narrow.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace irama_studio {
 namespace {
@@ -27,6 +30,11 @@ NoteKeys::NoteKeys(int octave) : octave_(clamp_octave(octave)) {}
 
 void NoteKeys::set_octave(int octave) { octave_ = clamp_octave(octave); }
 
+void NoteKeys::set_instrument(int instrument) {
+    IRAMA_ASSERT(instrument >= 0x01 && instrument <= 0xFE, "an instrument number is 01 to FE");
+    instrument_ = instrument;
+}
+
 std::optional<NoteMessage> NoteKeys::press(int key, bool repeat) {
     const std::optional index = key_index(key, key_count);
     if (repeat || !index || held_notes_.at(*index)) {
@@ -36,9 +44,16 @@ std::optional<NoteMessage> NoteKeys::press(int key, bool repeat) {
     if (!note) {
         return std::nullopt;
     }
-    held_notes_.at(*index) = irama::narrow<std::uint8_t>(*note);
-    ++holders_.at(irama::narrow<std::size_t>(*note));
-    return NoteMessage{.kind = NoteMessage::Kind::note_on, .note = *note, .velocity = key_velocity};
+    held_notes_.at(*index) = HeldNote{
+        .note = irama::narrow<std::uint8_t>(*note),
+        .instrument = irama::narrow<std::uint8_t>(instrument_),
+    };
+    return NoteMessage{
+        .kind = NoteMessage::Kind::note_on,
+        .note = *note,
+        .velocity = key_velocity,
+        .instrument = instrument_,
+    };
 }
 
 std::optional<NoteMessage> NoteKeys::release(int key) {
@@ -46,18 +61,15 @@ std::optional<NoteMessage> NoteKeys::release(int key) {
     if (!index) {
         return std::nullopt;
     }
-    std::optional<std::uint8_t>& held_note = held_notes_.at(*index);
-    if (!held_note) {
+    const std::optional<HeldNote> held = std::exchange(held_notes_.at(*index), std::nullopt);
+    if (!held || std::ranges::contains(held_notes_, held)) {
         return std::nullopt;
     }
-    const std::uint8_t note = *held_note;
-    held_note.reset();
-    std::uint8_t& holders = holders_.at(note);
-    --holders;
-    if (holders > 0) {
-        return std::nullopt;
-    }
-    return NoteMessage{.kind = NoteMessage::Kind::note_off, .note = note};
+    return NoteMessage{
+        .kind = NoteMessage::Kind::note_off,
+        .note = held->note,
+        .instrument = held->instrument,
+    };
 }
 
 NoteMessage NoteKeys::release_all() {
@@ -65,9 +77,6 @@ NoteMessage NoteKeys::release_all() {
     return NoteMessage{.kind = NoteMessage::Kind::release_all};
 }
 
-void NoteKeys::forget() {
-    held_notes_.fill(std::nullopt);
-    holders_.fill(0);
-}
+void NoteKeys::forget() { held_notes_.fill(std::nullopt); }
 
 } // namespace irama_studio

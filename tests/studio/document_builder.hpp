@@ -70,6 +70,9 @@ class DocumentBuilder {
     /// Puts an instrument with every default and a name at an instrument number.
     DocumentBuilder& instrument(std::size_t number, std::string name);
 
+    /// Empties an instrument number.
+    DocumentBuilder& without_instrument(std::size_t number);
+
     /// Sets the metadata.
     DocumentBuilder& metadata(Metadata metadata);
 
