@@ -8,27 +8,36 @@
 find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(inter CONFIG REQUIRED)
+find_package(jetbrains-mono CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 # miniaudio is a single header, with no CMake package of its own.
 find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h REQUIRED)
 
-# The UI font is compiled into Studio, so there is no file to find beside the executable.
-set(font_source "${CMAKE_CURRENT_BINARY_DIR}/inter_regular_ttf.cpp")
+# The fonts are compiled into Studio, so there is no file to find beside the executable. Each is
+# written into a generated source as the function irama_studio::<function> that ui/fonts.hpp
+# declares, and the source is added to font_sources.
 set(embed_file "${PROJECT_SOURCE_DIR}/cmake/embed_file.cmake")
-add_custom_command(
-    OUTPUT "${font_source}"
-    COMMAND "${CMAKE_COMMAND}"
-        "-DINPUT=${INTER_REGULAR_TTF}"
-        "-DOUTPUT=${font_source}"
-        -DHEADER=ui/fonts.hpp
-        -DFUNCTION=irama_studio::inter_regular_ttf
-        -P "${embed_file}"
-    DEPENDS "${INTER_REGULAR_TTF}" "${embed_file}"
-    COMMENT "Embedding Inter Regular"
-    VERBATIM
-)
+set(font_sources "")
+function(irama_embed_font function file)
+    set(source "${CMAKE_CURRENT_BINARY_DIR}/${function}.cpp")
+    add_custom_command(
+        OUTPUT "${source}"
+        COMMAND "${CMAKE_COMMAND}"
+            "-DINPUT=${file}"
+            "-DOUTPUT=${source}"
+            -DHEADER=ui/fonts.hpp
+            "-DFUNCTION=irama_studio::${function}"
+            -P "${embed_file}"
+        DEPENDS "${file}" "${embed_file}"
+        COMMENT "Embedding ${function}"
+        VERBATIM
+    )
+    set(font_sources ${font_sources} "${source}" PARENT_SCOPE)
+endfunction()
+irama_embed_font(inter_regular_ttf "${INTER_REGULAR_TTF}")
+irama_embed_font(jetbrains_mono_medium_ttf "${JETBRAINS_MONO_MEDIUM_TTF}")
 # A list of bytes gives clang-tidy nothing to check, and takes it long to read.
-set_source_files_properties("${font_source}" PROPERTIES SKIP_LINTING ON)
+set_source_files_properties(${font_sources} PROPERTIES SKIP_LINTING ON)
 
 # miniaudio's implementation is a header too: it gives clang-tidy nothing of Irama's to check.
 set_source_files_properties(src/audio/miniaudio.cpp PROPERTIES SKIP_LINTING ON)
@@ -58,6 +67,9 @@ add_library(irama_studio_core STATIC
     src/input/key_router.cpp
     src/input/note_keys.cpp
     src/input/shortcut_table.cpp
+    src/pattern/grid_fields.cpp
+    src/pattern/grid_layout.cpp
+    src/pattern/pattern_editor.cpp
     src/ui/fonts.cpp
     src/ui/param_text.cpp
     src/ui/theme.cpp
@@ -65,9 +77,10 @@ add_library(irama_studio_core STATIC
     src/views/audio_window.cpp
     src/views/instrument_layout.cpp
     src/views/instrument_window.cpp
+    src/views/pattern_window.cpp
     src/views/status_bar.cpp
     src/views/workspace.cpp
-    "${font_source}"
+    ${font_sources}
 )
 target_include_directories(irama_studio_core PUBLIC src)
 target_include_directories(irama_studio_core SYSTEM PRIVATE "${MINIAUDIO_INCLUDE_DIR}")

@@ -12,6 +12,7 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace irama_studio {
@@ -24,6 +25,40 @@ constexpr std::array redo_chords{
     Chord{.character = 'y', .modifiers = {.ctrl = true}},
     Chord{.character = 'z', .modifiers = {.ctrl = true, .shift = true}},
 };
+
+// A cursor key alone moves the cursor, and with Shift grows the selection as it moves.
+constexpr std::array left_chords{Chord{.key = Key::left}};
+constexpr std::array right_chords{Chord{.key = Key::right}};
+constexpr std::array up_chords{Chord{.key = Key::up}};
+constexpr std::array down_chords{Chord{.key = Key::down}};
+constexpr std::array page_up_chords{Chord{.key = Key::page_up}};
+constexpr std::array page_down_chords{Chord{.key = Key::page_down}};
+constexpr std::array home_chords{Chord{.key = Key::home}};
+constexpr std::array end_chords{Chord{.key = Key::end}};
+constexpr std::array tab_chords{Chord{.key = Key::tab}};
+constexpr std::array shift_left_chords{Chord{.key = Key::left, .modifiers = {.shift = true}}};
+constexpr std::array shift_right_chords{Chord{.key = Key::right, .modifiers = {.shift = true}}};
+constexpr std::array shift_up_chords{Chord{.key = Key::up, .modifiers = {.shift = true}}};
+constexpr std::array shift_down_chords{Chord{.key = Key::down, .modifiers = {.shift = true}}};
+constexpr std::array shift_page_up_chords{Chord{.key = Key::page_up, .modifiers = {.shift = true}}};
+constexpr std::array shift_page_down_chords{
+    Chord{.key = Key::page_down, .modifiers = {.shift = true}},
+};
+constexpr std::array shift_home_chords{Chord{.key = Key::home, .modifiers = {.shift = true}}};
+constexpr std::array shift_end_chords{Chord{.key = Key::end, .modifiers = {.shift = true}}};
+constexpr std::array shift_tab_chords{Chord{.key = Key::tab, .modifiers = {.shift = true}}};
+
+// A cursor shortcut of the Pattern window, which runs again while its key is held.
+[[nodiscard]] constexpr Shortcut cursor_shortcut(ShortcutId id, std::string_view name,
+                                                 std::span<const Chord> chords) {
+    return {
+        .id = id,
+        .name = name,
+        .context = ShortcutContext::pattern,
+        .chords = chords,
+        .repeats = true,
+    };
+}
 
 constexpr std::array table{
     Shortcut{
@@ -50,6 +85,25 @@ constexpr std::array table{
         .context = ShortcutContext::global,
         .chords = redo_chords,
     },
+    cursor_shortcut(ShortcutId::cursor_left, "Cursor left", left_chords),
+    cursor_shortcut(ShortcutId::cursor_right, "Cursor right", right_chords),
+    cursor_shortcut(ShortcutId::cursor_up, "Cursor up", up_chords),
+    cursor_shortcut(ShortcutId::cursor_down, "Cursor down", down_chords),
+    cursor_shortcut(ShortcutId::previous_bar, "Previous bar", page_up_chords),
+    cursor_shortcut(ShortcutId::next_bar, "Next bar", page_down_chords),
+    cursor_shortcut(ShortcutId::first_line, "First line", home_chords),
+    cursor_shortcut(ShortcutId::last_line, "Last line", end_chords),
+    cursor_shortcut(ShortcutId::next_track, "Next track", tab_chords),
+    cursor_shortcut(ShortcutId::previous_track, "Previous track", shift_tab_chords),
+    cursor_shortcut(ShortcutId::select_left, "Select left", shift_left_chords),
+    cursor_shortcut(ShortcutId::select_right, "Select right", shift_right_chords),
+    cursor_shortcut(ShortcutId::select_up, "Select up", shift_up_chords),
+    cursor_shortcut(ShortcutId::select_down, "Select down", shift_down_chords),
+    cursor_shortcut(ShortcutId::select_previous_bar, "Select to previous bar",
+                    shift_page_up_chords),
+    cursor_shortcut(ShortcutId::select_next_bar, "Select to next bar", shift_page_down_chords),
+    cursor_shortcut(ShortcutId::select_first_line, "Select to first line", shift_home_chords),
+    cursor_shortcut(ShortcutId::select_last_line, "Select to last line", shift_end_chords),
 };
 
 // find_shortcut() finds each entry at its ID's place.

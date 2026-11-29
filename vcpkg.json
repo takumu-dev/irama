@@ -22,6 +22,7 @@
           ]
         },
         "inter",
+        "jetbrains-mono",
         "miniaudio",
         {
           "name": "sdl3",

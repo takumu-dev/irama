@@ -3,9 +3,12 @@
 
 #pragma once
 
+#include "app/settings.hpp"
 #include "input/shortcut_table.hpp"
+#include "pattern/pattern_editor.hpp"
 #include "views/audio_window.hpp"
 #include "views/instrument_window.hpp"
+#include "views/pattern_window.hpp"
 
 #include <optional>
 
@@ -19,6 +22,9 @@ struct StatusBar;
 /// with the windows docked in it, the status bar, and the About window.
 class Workspace {
   public:
+    /// \param pattern_font_size The pattern grid's font size, in logical pixels.
+    explicit Workspace(int pattern_font_size = default_pattern_font_size);
+
     /// Draws one frame of the workspace, and returns false once the user has chosen to quit.
     ///
     /// \param status What the status bar shows, and where it puts what the user asks of it.
@@ -33,7 +39,17 @@ class Workspace {
     /// \return The shortcut whose menu entry the user chose on the latest frame, if any.
     [[nodiscard]] std::optional<ShortcutId> chosen_shortcut() const { return chosen_shortcut_; }
 
+    /// \return The pattern editor: the current slot, the cursor and the selection.
+    [[nodiscard]] PatternEditor& pattern_editor() { return pattern_editor_; }
+
+    /// \return The context of the window that had the keyboard's focus on the latest frame, if it
+    ///         has one.
+    [[nodiscard]] std::optional<ShortcutContext> focus() const;
+
   private:
+    PatternEditor pattern_editor_;
+    PatternWindow pattern_;
+    bool pattern_open_ = true;
     InstrumentWindow instrument_;
     bool instrument_open_ = true;
     bool audio_open_ = true;
