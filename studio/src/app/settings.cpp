@@ -75,6 +75,9 @@ void apply(Settings& settings, std::string_view key, std::string_view value) {
     } else if (key == "font_size") {
         settings.font_size =
             parse_int(value, min_font_size, max_font_size).value_or(Settings{}.font_size);
+    } else if (key == "pattern_font_size") {
+        settings.pattern_font_size =
+            parse_int(value, min_font_size, max_font_size).value_or(Settings{}.pattern_font_size);
     } else if (key == "audio_device") {
         settings.audio_device = value;
     } else if (key == "buffer_size") {
@@ -108,11 +111,13 @@ std::string format_settings(const Settings& settings) {
                        "window_height = {}\n"
                        "window_maximised = {}\n"
                        "font_size = {}\n"
+                       "pattern_font_size = {}\n"
                        "audio_device ={}\n"
                        "buffer_size = {}\n"
                        "octave = {}\n",
                        settings.window_width, settings.window_height, settings.window_maximized,
-                       settings.font_size, audio_device, settings.buffer_size, settings.octave);
+                       settings.font_size, settings.pattern_font_size, audio_device,
+                       settings.buffer_size, settings.octave);
 }
 
 Settings read_settings(const std::filesystem::path& path) {

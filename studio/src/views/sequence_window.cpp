@@ -8,6 +8,7 @@
 #include "doc/document.hpp"
 #include "doc/sequence_edits.hpp"
 #include "input/shortcut_table.hpp"
+#include "pattern/pattern_editor.hpp"
 #include "ui/flags.hpp"
 #include <irama/engine/base/narrow.hpp>
 
@@ -160,7 +161,8 @@ struct Row {
 }
 
 // Draws a slot's pattern number field between buttons that step it, and edits it.
-void draw_pattern_field(std::size_t slot, SongEditor& editor, AudioEngine& engine) {
+void draw_pattern_field(std::size_t slot, SongEditor& editor, AudioEngine& engine,
+                        PatternEditor& pattern) {
     const Document& document = editor.document();
     const std::size_t number = document.sequence().slots.at(slot);
     const std::optional<std::size_t> previous = previous_pattern(document, number);
@@ -192,48 +194,53 @@ void draw_pattern_field(std::size_t slot, SongEditor& editor, AudioEngine& engin
     ImGui::EndDisabled();
 
     if (chosen && *chosen != number) {
-        editor.set_slot(slot);
-        apply_at_current_slot(set_slot_pattern(slot, *chosen), editor, engine);
+        if (slot != pattern.slot()) {
+            pattern.set_slot(slot, editor.document());
+        }
+        apply_at_current_slot(set_slot_pattern(slot, *chosen), editor, engine, pattern);
     }
 }
 
 } // namespace
 
-void SequenceWindow::draw(bool& open, SongEditor& editor, AudioEngine& engine) {
+void SequenceWindow::draw(bool& open, SongEditor& editor, AudioEngine& engine,
+                          PatternEditor& pattern) {
     focused_ = false;
     if (!open) {
         return;
     }
     if (ImGui::Begin(sequence_window_title, &open)) {
         focused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-        draw_actions(editor, engine);
-        draw_rows(editor, engine);
+        pattern.fit(editor.document());
+        draw_actions(editor, engine, pattern);
+        draw_rows(editor, engine, pattern);
     }
     ImGui::End();
 }
 
-bool SequenceWindow::draw_menu_items(SongEditor& editor, AudioEngine& engine) {
+bool SequenceWindow::draw_menu_items(SongEditor& editor, AudioEngine& engine,
+                                     PatternEditor& pattern) {
     if (menu_item(find_shortcut(ShortcutId::previous_slot).name, ShortcutId::previous_slot,
-                  editor.view().slot > 0)) {
-        step_slot(editor, false);
+                  pattern.slot() > 0)) {
+        step_slot(pattern, editor.document(), false);
     }
     if (menu_item(find_shortcut(ShortcutId::next_slot).name, ShortcutId::next_slot,
-                  editor.view().slot + 1 < editor.document().sequence().slots.size())) {
-        step_slot(editor, true);
+                  pattern.slot() + 1 < editor.document().sequence().slots.size())) {
+        step_slot(pattern, editor.document(), true);
     }
     ImGui::Separator();
     for (const SlotAction action : slot_actions) {
         if (menu_item(slot_action_name(action), action_shortcut(action),
-                      slot_action_enabled(action, editor))) {
-            run_slot_action(action, editor, engine);
+                      slot_action_enabled(action, editor.document(), pattern))) {
+            run_slot_action(action, editor, engine, pattern);
         }
     }
     ImGui::Separator();
     if (menu_item("Delete unused patterns", std::nullopt)) {
-        apply_at_current_slot(delete_unused_patterns(), editor, engine);
+        apply_at_current_slot(delete_unused_patterns(), editor, engine, pattern);
     }
     ImGui::Separator();
-    const std::size_t slot = editor.view().slot;
+    const std::size_t slot = pattern.slot();
     if (menu_item("Add section", std::nullopt,
                   section_starting_on(editor.document().sequence(), slot) == nullptr)) {
         start_naming(slot, {}, false);
@@ -242,12 +249,12 @@ bool SequenceWindow::draw_menu_items(SongEditor& editor, AudioEngine& engine) {
     return false;
 }
 
-void SequenceWindow::draw_actions(SongEditor& editor, AudioEngine& engine) {
+void SequenceWindow::draw_actions(SongEditor& editor, AudioEngine& engine, PatternEditor& pattern) {
     for (const SlotAction action : slot_actions) {
         const std::string label{slot_action_name(action)};
-        ImGui::BeginDisabled(!slot_action_enabled(action, editor));
+        ImGui::BeginDisabled(!slot_action_enabled(action, editor.document(), pattern));
         if (wrapped_button(label.c_str(), action == slot_actions.front())) {
-            run_slot_action(action, editor, engine);
+            run_slot_action(action, editor, engine, pattern);
         }
         if (const std::string chords = chords_of(action_shortcut(action)); !chords.empty()) {
             ImGui::SetItemTooltip("%s", chords.c_str());
@@ -255,10 +262,10 @@ void SequenceWindow::draw_actions(SongEditor& editor, AudioEngine& engine) {
         ImGui::EndDisabled();
     }
     if (wrapped_button("Delete unused", false)) {
-        apply_at_current_slot(delete_unused_patterns(), editor, engine);
+        apply_at_current_slot(delete_unused_patterns(), editor, engine, pattern);
     }
     ImGui::SetItemTooltip("Delete unused patterns");
-    const std::size_t slot = editor.view().slot;
+    const std::size_t slot = pattern.slot();
     ImGui::BeginDisabled(section_starting_on(editor.document().sequence(), slot) != nullptr);
     if (wrapped_button("Add section", false)) {
         start_naming(slot, {}, false);
@@ -266,7 +273,7 @@ void SequenceWindow::draw_actions(SongEditor& editor, AudioEngine& engine) {
     ImGui::EndDisabled();
 }
 
-void SequenceWindow::draw_rows(SongEditor& editor, AudioEngine& engine) {
+void SequenceWindow::draw_rows(SongEditor& editor, AudioEngine& engine, PatternEditor& pattern) {
     const Sequence& sequence = editor.document().sequence();
     // A field naming a section on a slot that no longer exists, after an undo, closes.
     if (naming_ && naming_->slot >= sequence.slots.size()) {
@@ -274,7 +281,7 @@ void SequenceWindow::draw_rows(SongEditor& editor, AudioEngine& engine) {
     }
     const std::vector<Row> rows = rows_of(sequence, new_section_slot(), refusal_slot());
 
-    const std::size_t current = editor.view().slot;
+    const std::size_t current = pattern.slot();
     const bool scroll_to_current = shown_slot_ != current;
     shown_slot_ = current;
     if (!ImGui::BeginChild("slots")) {
@@ -300,7 +307,7 @@ void SequenceWindow::draw_rows(SongEditor& editor, AudioEngine& engine) {
             ImGui::PushID(index);
             switch (row.kind) {
             case RowKind::header:
-                draw_header(row.slot, editor, engine);
+                draw_header(row.slot, editor, engine, pattern);
                 break;
             case RowKind::refusal:
                 if (naming_) {
@@ -309,7 +316,7 @@ void SequenceWindow::draw_rows(SongEditor& editor, AudioEngine& engine) {
                 }
                 break;
             case RowKind::slot:
-                draw_slot(row.slot, editor, engine);
+                draw_slot(row.slot, editor, engine, pattern);
                 if (scroll_to_current && row.slot == current) {
                     ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
                 }
@@ -321,9 +328,10 @@ void SequenceWindow::draw_rows(SongEditor& editor, AudioEngine& engine) {
     ImGui::EndChild();
 }
 
-void SequenceWindow::draw_header(std::size_t slot, SongEditor& editor, AudioEngine& engine) {
+void SequenceWindow::draw_header(std::size_t slot, SongEditor& editor, AudioEngine& engine,
+                                 PatternEditor& pattern) {
     if (naming_ && naming_->slot == slot) {
-        draw_name_field(*naming_, editor, engine);
+        draw_name_field(*naming_, editor, engine, pattern);
         return;
     }
     const Section* section = section_starting_on(editor.document().sequence(), slot);
@@ -341,13 +349,14 @@ void SequenceWindow::draw_header(std::size_t slot, SongEditor& editor, AudioEngi
             start_naming(slot, name, true);
         }
         if (ImGui::MenuItem("Remove section")) {
-            apply_at_current_slot(remove_section(slot), editor, engine);
+            apply_at_current_slot(remove_section(slot), editor, engine, pattern);
         }
         ImGui::EndPopup();
     }
 }
 
-void SequenceWindow::draw_name_field(NameField& field, SongEditor& editor, AudioEngine& engine) {
+void SequenceWindow::draw_name_field(NameField& field, SongEditor& editor, AudioEngine& engine,
+                                     PatternEditor& pattern) {
     if (field.focus) {
         ImGui::SetKeyboardFocusHere();
         field.focus = false;
@@ -357,10 +366,11 @@ void SequenceWindow::draw_name_field(NameField& field, SongEditor& editor, Audio
     if (ImGui::InputTextWithHint("##name", hint, field.text.data(), field.text.size(),
                                  name_flags())) {
         std::string name{field.text.data()};
-        const bool made =
-            field.renaming
-                ? apply_at_current_slot(rename_section(field.slot, std::move(name)), editor, engine)
-                : apply_at_current_slot(add_section(field.slot, std::move(name)), editor, engine);
+        const bool made = field.renaming
+                              ? apply_at_current_slot(rename_section(field.slot, std::move(name)),
+                                                      editor, engine, pattern)
+                              : apply_at_current_slot(add_section(field.slot, std::move(name)),
+                                                      editor, engine, pattern);
         if (made) {
             naming_.reset();
         } else {
@@ -376,7 +386,8 @@ void SequenceWindow::draw_name_field(NameField& field, SongEditor& editor, Audio
     }
 }
 
-void SequenceWindow::draw_slot(std::size_t slot, SongEditor& editor, AudioEngine& engine) {
+void SequenceWindow::draw_slot(std::size_t slot, SongEditor& editor, AudioEngine& engine,
+                               PatternEditor& pattern) {
     const ImGuiStyle& style = ImGui::GetStyle();
     const float pattern_x = ImGui::CalcTextSize("0000").x + (style.ItemSpacing.x * 2.0F);
     const float lines_x = pattern_x + (ImGui::GetFrameHeight() * 2.0F) +
@@ -386,12 +397,11 @@ void SequenceWindow::draw_slot(std::size_t slot, SongEditor& editor, AudioEngine
     std::array<char, 8> position{};
     std::snprintf(position.data(), position.size(), "%03zu", slot);
     ImGui::PushStyleColor(ImGuiCol_Header, current_slot_color);
-    if (row_selectable(position.data(), slot == editor.view().slot)) {
-        editor.set_slot(slot);
-    }
+    // A click on the current slot keeps the pattern editor's selection, which another slot clears.
+    const bool chosen = row_selectable(position.data(), slot == pattern.slot());
     ImGui::PopStyleColor();
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-        editor.set_slot(slot);
+    if ((chosen || ImGui::IsItemClicked(ImGuiMouseButton_Right)) && slot != pattern.slot()) {
+        pattern.set_slot(slot, editor.document());
     }
     if (ImGui::BeginDragDropSource()) {
         ImGui::SetDragDropPayload(slot_payload, &slot, sizeof slot);
@@ -408,21 +418,21 @@ void SequenceWindow::draw_slot(std::size_t slot, SongEditor& editor, AudioEngine
         ImGui::EndDragDropTarget();
     }
     if (ImGui::BeginPopupContextItem("slot")) {
-        draw_menu_items(editor, engine);
+        draw_menu_items(editor, engine, pattern);
         ImGui::EndPopup();
     }
 
     ImGui::SameLine(pattern_x);
-    draw_pattern_field(slot, editor, engine);
+    draw_pattern_field(slot, editor, engine, pattern);
     ImGui::SameLine(lines_x);
     const std::size_t number = editor.document().sequence().slots.at(slot);
-    if (const std::optional<Pattern>& pattern = editor.document().pattern(number)) {
+    if (const std::optional<Pattern>& contents = editor.document().pattern(number)) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("%zu", pattern->head.lines);
+        ImGui::TextDisabled("%zu", contents->head.lines);
     }
 
     if (dropped && *dropped != slot) {
-        drag_slot(*dropped, slot, editor, engine);
+        drag_slot(*dropped, slot, editor, engine, pattern);
     }
 }
 

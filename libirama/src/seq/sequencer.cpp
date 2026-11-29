@@ -9,6 +9,7 @@
 #include <irama/engine/base/nonblocking.hpp>
 #include <irama/engine/base/owned_array.hpp>
 #include <irama/engine/base/owned_ptr.hpp>
+#include <irama/engine/model/change_set.hpp>
 #include <irama/engine/model/engine_song.hpp>
 #include <irama/engine/model/pattern_part.hpp>
 #include <irama/engine/model/song_part.hpp>
@@ -142,6 +143,38 @@ void Sequencer::stop() IRAMA_NONBLOCKING {
     playing_ = false;
     note_count_ = 0;
     played_ = 0;
+}
+
+void Sequencer::follow(std::span<const std::uint16_t> slot_map,
+                       std::span<const std::uint16_t> track_map,
+                       const EngineSong& song) IRAMA_NONBLOCKING {
+    IRAMA_ASSERT(song.song() != nullptr, "a song played has a song part");
+    if (slot_ < slot_map.size()) {
+        const std::uint16_t moved = slot_map.subspan(slot_).front();
+        // A slot that is gone leaves its position to the slot after it.
+        if (moved != ChangeSet::gone) {
+            slot_ = moved;
+        }
+    }
+    const std::span<const std::uint8_t> note_columns = song.song()->note_columns();
+    std::size_t kept = played_;
+    for (std::size_t index = played_; index < note_count_; ++index) {
+        SeqNote note = notes_[index];
+        if (note.track < track_map.size()) {
+            const std::uint16_t moved = track_map.subspan(note.track).front();
+            if (moved == ChangeSet::gone) {
+                continue;
+            }
+            note.track = narrow<std::uint8_t>(moved);
+        }
+        if (note.track >= note_columns.size() ||
+            note.column >= note_columns.subspan(note.track).front()) {
+            continue;
+        }
+        notes_[kept++] = note;
+    }
+    note_count_ = kept;
+    std::ranges::sort(notes_.span().subspan(played_, note_count_ - played_), plays_before);
 }
 
 PlayPosition Sequencer::position() const {

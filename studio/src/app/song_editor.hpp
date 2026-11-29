@@ -15,16 +15,11 @@ namespace irama_studio {
 
 class AudioEngine;
 
-/// Studio's song: the Document, the undo history of its edits, the path from each change to the
-/// player, and the view the pattern editor shows. Views call its edits and never write the Document
-/// themselves.
+/// Studio's song: the Document, the undo history of its edits, and the path from each change to
+/// the player. Views call its edits and never write the Document themselves.
 ///
 /// Every edit, undo and redo sends the audio engine the parts it changed. An edit that is refused
 /// leaves its reason for the status bar until the next change.
-///
-/// The view, the current slot with the cursor and selection, starts on slot 000. It is never undone
-/// as such and never saved, but an edit made with views leaves the view after it, and undo and redo
-/// put back the view of the step they take.
 class SongEditor {
   public:
     /// Starts a song, the new song unless another is given, with an empty history.
@@ -40,19 +35,7 @@ class SongEditor {
     /// \return The undo history.
     [[nodiscard]] const UndoHistory& history() const { return history_; }
 
-    /// \return The view: the current slot, the cursor and the selection.
-    [[nodiscard]] const View& view() const { return view_; }
-
-    /// Shows another view, kept inside the song: its slot clamped to the sequence, and its lines to
-    /// the slot's pattern.
-    void set_view(const View& view) { show(view); }
-
-    /// Makes another slot current. The slot is clamped to the sequence, and the cursor keeps its
-    /// track and column, with its line clamped to the slot's pattern.
-    void set_slot(std::size_t slot);
-
-    /// Applies an edit, records it, and sends the engine the parts it changed. The view becomes the
-    /// view after the edit, if `views` has one, and otherwise stays inside the song as edited.
+    /// Applies an edit, records it, and sends the engine the parts it changed.
     ///
     /// \param edit The edit.
     /// \param engine The audio engine.
@@ -63,14 +46,12 @@ class SongEditor {
     /// Ends the gesture going on, such as a slider drag when the mouse is let go.
     void end_gesture() { history_.end_gesture(); }
 
-    /// Undoes the latest step, sends the engine the parts it changed, and puts back the view
-    /// before the step, if it has one.
+    /// Undoes the latest step, and sends the engine the parts it changed.
     ///
     /// \return The view to show, if the step has one.
     std::optional<View> undo(AudioEngine& engine);
 
-    /// Redoes the step undone last, sends the engine the parts it changed, and puts back the view
-    /// after the step, if it has one.
+    /// Redoes the step undone last, and sends the engine the parts it changed.
     ///
     /// \return The view to show, if the step has one.
     std::optional<View> redo(AudioEngine& engine);
@@ -79,13 +60,9 @@ class SongEditor {
     [[nodiscard]] const std::string& refusal() const { return refusal_; }
 
   private:
-    // Shows `view`, kept inside the song as it now is.
-    void show(View view);
-
     Document document_;
     UndoHistory history_;
     std::string refusal_;
-    View view_;
 };
 
 } // namespace irama_studio

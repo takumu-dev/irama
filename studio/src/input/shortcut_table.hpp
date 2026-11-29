@@ -30,6 +30,24 @@ enum class ShortcutId : std::uint8_t {
     redo,
     previous_instrument,
     next_instrument,
+    cursor_left,
+    cursor_right,
+    cursor_up,
+    cursor_down,
+    previous_bar,
+    next_bar,
+    first_line,
+    last_line,
+    next_track,
+    previous_track,
+    select_left,
+    select_right,
+    select_up,
+    select_down,
+    select_previous_bar,
+    select_next_bar,
+    select_first_line,
+    select_last_line,
     previous_slot,
     next_slot,
     sequence_previous_slot,
@@ -49,6 +67,9 @@ struct Shortcut {
     ShortcutContext context = ShortcutContext::global;
     /// The default chords, the first of them the main one.
     std::span<const Chord> chords{};
+    /// Whether a held chord runs the shortcut again each time its key repeats, as a cursor key
+    /// does, rather than once a press.
+    bool repeats = false;
 };
 
 /// Every shortcut in Studio, which the menus show and the key router matches keys against.

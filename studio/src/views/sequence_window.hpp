@@ -11,6 +11,7 @@
 namespace irama_studio {
 
 class AudioEngine;
+class PatternEditor;
 class SongEditor;
 
 /// The Sequence window's title, which also names it to the dock layout.
@@ -32,14 +33,14 @@ class SequenceWindow {
     /// \param open Whether the window is shown.
     /// \param editor The song, whose sequence the window shows and edits.
     /// \param engine The audio engine, which each edit sends the parts it changed.
-    void draw(bool& open, SongEditor& editor, AudioEngine& engine);
+    void draw(bool& open, SongEditor& editor, AudioEngine& engine, PatternEditor& pattern);
 
     /// Draws the slot and section actions as menu entries, for the Sequence menu and the window's
     /// right-click menu, and runs the one chosen.
     ///
     /// \return Whether the entry chosen needs the window shown: Add section, which asks for a name
     ///         there.
-    bool draw_menu_items(SongEditor& editor, AudioEngine& engine);
+    bool draw_menu_items(SongEditor& editor, AudioEngine& engine, PatternEditor& pattern);
 
     /// \return Whether the window, or a window inside it, had the keyboard's focus on the latest
     ///         frame.
@@ -57,13 +58,16 @@ class SequenceWindow {
         bool focus = true;
     };
 
-    void draw_actions(SongEditor& editor, AudioEngine& engine);
-    void draw_rows(SongEditor& editor, AudioEngine& engine);
-    void draw_header(std::size_t slot, SongEditor& editor, AudioEngine& engine);
+    void draw_actions(SongEditor& editor, AudioEngine& engine, PatternEditor& pattern);
+    void draw_rows(SongEditor& editor, AudioEngine& engine, PatternEditor& pattern);
+    void draw_header(std::size_t slot, SongEditor& editor, AudioEngine& engine,
+                     PatternEditor& pattern);
     // Draws the name field, and makes or refuses the edit when the user presses Enter. Escape, or
     // a click elsewhere, closes it.
-    void draw_name_field(NameField& field, SongEditor& editor, AudioEngine& engine);
-    void draw_slot(std::size_t slot, SongEditor& editor, AudioEngine& engine);
+    void draw_name_field(NameField& field, SongEditor& editor, AudioEngine& engine,
+                         PatternEditor& pattern);
+    void draw_slot(std::size_t slot, SongEditor& editor, AudioEngine& engine,
+                   PatternEditor& pattern);
 
     // The slot of the name field open, if any.
     [[nodiscard]] std::optional<std::size_t> naming_slot() const;

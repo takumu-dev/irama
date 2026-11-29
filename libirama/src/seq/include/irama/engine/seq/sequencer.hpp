@@ -93,6 +93,13 @@ using SequencerPtr = OwnedPtr<Sequencer>;
 /// past the sequence's end, comes slot 0, line 0. A line past its pattern's end ends its slot at
 /// once.
 ///
+/// An edit that moves slots or tracks, or changes the song part, moves the play position through
+/// its position maps once its change set has applied, by `follow()`. The playing slot goes where
+/// the slot map sends it and keeps its line. A slot that is gone leaves the play position where it
+/// was, so the next line is read from the slot now at its position, and past the sequence's end
+/// from slot 0, line 0. The notes still waiting from the latest line go with their tracks, and
+/// those of a track that is gone, or of a column its track no longer has, are dropped.
+///
 /// It allocates everything when it is created, so the audio thread can play it.
 class Sequencer {
     // Lets create() alone construct a sequencer, through make_owned().
@@ -138,6 +145,17 @@ class Sequencer {
 
     /// Stops playing, dropping the notes still waiting.
     void stop() IRAMA_NONBLOCKING;
+
+    /// Moves the play position and the waiting notes through an edit's position maps, with the song
+    /// as the edit's change set left it.
+    ///
+    /// \param slot_map For each slot before the edit, its slot after it or `ChangeSet::gone`, or
+    ///                 empty if the edit moved no slot.
+    /// \param track_map For each track before the edit, its track after it or `ChangeSet::gone`,
+    ///                  or empty if the edit moved no track.
+    /// \param song The song after the edit, which has a song part, which is checked.
+    void follow(std::span<const std::uint16_t> slot_map, std::span<const std::uint16_t> track_map,
+                const EngineSong& song) IRAMA_NONBLOCKING;
 
     /// \return Whether it is playing.
     [[nodiscard]] bool playing() const { return playing_; }

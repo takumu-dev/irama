@@ -223,15 +223,16 @@ class SettingsFiles {
 
 // Routes a key going down or up: runs its shortcut, or sends its note message, on the current
 // instrument. A text field takes the key while ImGui takes typed text, so Ctrl+Z there undoes its
-// typing, not an edit.
-void handle_key(const SDL_KeyboardEvent& key, std::optional<ShortcutContext> window,
-                KeyRouter& router, SongEditor& editor, AudioEngine& engine,
-                CurrentInstrument& instrument) {
-    const KeyFocus focus{.text_field = ImGui::GetIO().WantTextInput, .window = window};
+// typing, not an edit, and the window that had focus on the latest frame decides which shortcuts
+// are in force.
+void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, Workspace& workspace,
+                SongEditor& editor, AudioEngine& engine, CurrentInstrument& instrument) {
+    const KeyFocus focus{.text_field = ImGui::GetIO().WantTextInput, .window = workspace.focus()};
     router.note_keys().set_instrument(irama::narrow<int>(instrument.number()));
     const RoutedKey routed = router.route(key_event(key), focus);
     if (routed.shortcut) {
-        run_shortcut(*routed.shortcut, router.note_keys(), editor, engine, instrument);
+        run_shortcut(*routed.shortcut, router.note_keys(), editor, engine, instrument,
+                     workspace.pattern_editor());
     }
     if (routed.note) {
         engine.send(*routed.note);
@@ -241,8 +242,8 @@ void handle_key(const SDL_KeyboardEvent& key, std::optional<ShortcutContext> win
 // Handles the events waiting in SDL's queue, and returns false once the user has asked to quit.
 // Keys go to the shortcuts of `focused`, the context of the window that had focus.
 [[nodiscard]] bool handle_events(SDL_Window* window, float font_size, Settings& settings,
-                                 SettingsFiles& files, std::optional<ShortcutContext> focused,
-                                 KeyRouter& router, SongEditor& editor, AudioEngine& engine,
+                                 SettingsFiles& files, KeyRouter& router, Workspace& workspace,
+                                 SongEditor& editor, AudioEngine& engine,
                                  CurrentInstrument& instrument) {
     bool keep_running = true;
     SDL_Event event{};
@@ -253,7 +254,7 @@ void handle_key(const SDL_KeyboardEvent& key, std::optional<ShortcutContext> win
         if (event.type == SDL_EVENT_QUIT || closed) {
             keep_running = false;
         } else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
-            handle_key(event.key, focused, router, editor, engine, instrument);
+            handle_key(event.key, router, workspace, editor, engine, instrument);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             router.pointer_pressed();
         } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -413,7 +414,7 @@ int run(const Options& options) {
     CurrentInstrument instrument;
     MeterDisplay meters;
 
-    Workspace workspace;
+    Workspace workspace{settings.pattern_font_size};
     StatusBar status;
     std::uint64_t frames = 0;
     bool running = true;
@@ -424,8 +425,8 @@ int run(const Options& options) {
         if ((SDL_GetWindowFlags(window) & hidden) != 0) {
             SDL_WaitEventTimeout(nullptr, hidden_wait_ms);
         }
-        if (!handle_events(window, font_size, settings, files, workspace.focused_context(), router,
-                           editor, engine, instrument)) {
+        if (!handle_events(window, font_size, settings, files, router, workspace, editor, engine,
+                           instrument)) {
             running = false;
         }
         engine.flush();
@@ -448,7 +449,7 @@ int run(const Options& options) {
         ImGui::Render();
         render(device, window);
         if (const std::optional chosen = workspace.chosen_shortcut()) {
-            run_shortcut(*chosen, keys, editor, engine, instrument);
+            run_shortcut(*chosen, keys, editor, engine, instrument, workspace.pattern_editor());
         }
 
         const DelayedFile::Clock::time_point now = DelayedFile::Clock::now();

@@ -76,8 +76,9 @@ RoutedKey KeyRouter::route(const KeyEvent& event, const KeyFocus& focus) {
         }
         const auto played = [&event](const Chord& chord) { return plays_chord(chord, event); };
         if (std::ranges::any_of(shortcut.chords, played)) {
-            // A held key's repeats run nothing, and play nothing either.
-            return event.repeat ? RoutedKey{} : RoutedKey{.shortcut = shortcut.id};
+            // A held key's repeats run only a shortcut that repeats, and play nothing either.
+            const bool runs = !event.repeat || shortcut.repeats;
+            return runs ? RoutedKey{.shortcut = shortcut.id} : RoutedKey{};
         }
     }
     if (event.modifiers.ctrl || event.modifiers.alt || event.super) {

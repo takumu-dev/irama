@@ -91,6 +91,10 @@ constexpr std::array<std::uint8_t, 4> new_song_note_columns{1, 1, 1, 1};
     return static_cast<std::uint8_t>((*high * 16) + *low);
 }
 
+// Builds a pattern's part, of a line of `columns` note columns.
+[[nodiscard]] std::expected<irama::PatternPartPtr, std::string>
+build_pattern(const PatternText& pattern, std::size_t columns, const irama::Allocator& allocator);
+
 } // namespace
 
 std::expected<NoteCell, std::string> parse_cell(std::string_view text) {
@@ -171,51 +175,98 @@ std::expected<NoteCell, std::string> parse_cell(std::string_view text) {
 
 std::expected<irama::ChangeSetPtr, std::string> song_change(const SongText& song,
                                                             const irama::Allocator& allocator) {
+    Edit edit{.song = true};
+    for (const PatternText& pattern : song.patterns) {
+        edit.patterns.push_back(pattern.number);
+    }
+    for (const InstrumentValues& instrument : song.instruments) {
+        edit.instruments.push_back(instrument.number);
+    }
+    return edit_change(song, edit, allocator);
+}
+
+std::expected<irama::ChangeSetPtr, std::string> edit_change(const SongText& song, const Edit& edit,
+                                                            const irama::Allocator& allocator) {
     const std::span<const std::uint8_t> note_columns = song.description.note_columns.empty()
                                                            ? std::span{new_song_note_columns}
                                                            : song.description.note_columns;
     const std::size_t columns =
         std::accumulate(note_columns.begin(), note_columns.end(), std::size_t{0});
-    auto changes = irama::ChangeSet::create(
-        allocator, {.patterns = song.patterns.size(), .instruments = song.instruments.size()});
-    auto part = irama::SongPart::create(allocator, song.description);
-    if (!changes || !part) {
+    auto changes = irama::ChangeSet::create(allocator, {
+                                                           .patterns = edit.patterns.size(),
+                                                           .instruments = edit.instruments.size(),
+                                                           .slots = edit.slots.size(),
+                                                           .tracks = edit.tracks.size(),
+                                                       });
+    if (!changes) {
         return std::unexpected("out of memory");
     }
-    (*changes)->replace_song(std::move(*part));
-    for (const PatternText& pattern : song.patterns) {
-        const std::size_t lines = std::max(pattern.length, pattern.lines.size());
-        if (lines < 1 || lines > irama::PatternPart::max_lines) {
-            return std::unexpected("a pattern has from 1 to 512 lines");
+    if (edit.song) {
+        auto part = irama::SongPart::create(allocator, song.description);
+        if (!part) {
+            return std::unexpected("out of memory");
         }
-        std::vector<NoteCell> cells(lines * columns);
-        for (std::size_t line = 0; line < pattern.lines.size(); ++line) {
-            const Line& texts = pattern.lines.at(line);
-            if (texts.size() > columns) {
-                return std::unexpected("a line has more cells than the song has note columns");
-            }
-            for (std::size_t column = 0; column < texts.size(); ++column) {
-                auto cell = parse_cell(texts.at(column));
-                if (!cell) {
-                    return std::unexpected(std::move(cell.error()));
-                }
-                cells.at((line * columns) + column) = *cell;
-            }
+        (*changes)->replace_song(std::move(*part));
+    }
+    for (const std::size_t number : edit.patterns) {
+        const auto pattern = std::ranges::find(song.patterns, number, &PatternText::number);
+        if (pattern == song.patterns.end()) {
+            (*changes)->replace_pattern(number, nullptr);
+            continue;
         }
-        auto built = irama::PatternPart::create(allocator, lines, columns, cells);
+        auto built = build_pattern(*pattern, columns, allocator);
+        if (!built) {
+            return std::unexpected(std::move(built.error()));
+        }
+        (*changes)->replace_pattern(number, std::move(*built));
+    }
+    for (const std::size_t number : edit.instruments) {
+        const auto instrument =
+            std::ranges::find(song.instruments, number, &InstrumentValues::number);
+        if (instrument == song.instruments.end()) {
+            (*changes)->replace_instrument(number, nullptr);
+            continue;
+        }
+        auto built = irama::InstrumentPart::create(allocator, instrument->values);
         if (!built) {
             return std::unexpected("out of memory");
         }
-        (*changes)->replace_pattern(pattern.number, std::move(*built));
+        (*changes)->replace_instrument(number, std::move(*built));
     }
-    for (const InstrumentValues& instrument : song.instruments) {
-        auto built = irama::InstrumentPart::create(allocator, instrument.values);
-        if (!built) {
-            return std::unexpected("out of memory");
-        }
-        (*changes)->replace_instrument(instrument.number, std::move(*built));
-    }
+    std::ranges::copy(edit.slots, (*changes)->slot_map().begin());
+    std::ranges::copy(edit.tracks, (*changes)->track_map().begin());
     return std::move(*changes);
 }
+
+namespace {
+
+std::expected<irama::PatternPartPtr, std::string>
+build_pattern(const PatternText& pattern, std::size_t columns, const irama::Allocator& allocator) {
+    const std::size_t lines = std::max(pattern.length, pattern.lines.size());
+    if (lines < 1 || lines > irama::PatternPart::max_lines) {
+        return std::unexpected("a pattern has from 1 to 512 lines");
+    }
+    std::vector<NoteCell> cells(lines * columns);
+    for (std::size_t line = 0; line < pattern.lines.size(); ++line) {
+        const Line& texts = pattern.lines.at(line);
+        if (texts.size() > columns) {
+            return std::unexpected("a line has more cells than the song has note columns");
+        }
+        for (std::size_t column = 0; column < texts.size(); ++column) {
+            auto cell = parse_cell(texts.at(column));
+            if (!cell) {
+                return std::unexpected(std::move(cell.error()));
+            }
+            cells.at((line * columns) + column) = *cell;
+        }
+    }
+    auto built = irama::PatternPart::create(allocator, lines, columns, cells);
+    if (!built) {
+        return std::unexpected("out of memory");
+    }
+    return std::move(*built);
+}
+
+} // namespace
 
 } // namespace irama_test_songs

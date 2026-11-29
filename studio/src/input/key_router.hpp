@@ -54,7 +54,8 @@ struct RoutedKey {
 /// Sends each key where it belongs. The first rule that applies wins:
 ///
 /// 1. A focused text field takes every key.
-/// 2. A key that matches a chord of a shortcut in force runs that shortcut.
+/// 2. A key that matches a chord of a shortcut in force runs that shortcut. A held key's repeats
+///    run it again only if it is a shortcut that repeats.
 /// 3. Otherwise the key goes to the note keys, which play nothing while Ctrl, Alt or Super is held.
 ///
 /// A key going up always reaches the note keys, so a held note key ends its note whatever was

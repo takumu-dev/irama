@@ -10,6 +10,8 @@
 namespace irama_studio {
 
 class AudioEngine;
+class Document;
+class PatternEditor;
 class SongEditor;
 struct Edit;
 
@@ -29,30 +31,35 @@ enum class SlotAction : std::uint8_t {
 
 /// Whether the action has somewhere to go: Move up and Move down stop at the ends of the sequence.
 /// Delete on the only slot stays enabled, and is refused with its reason.
-[[nodiscard]] bool slot_action_enabled(SlotAction action, const SongEditor& editor);
+[[nodiscard]] bool slot_action_enabled(SlotAction action, const Document& document,
+                                       const PatternEditor& pattern);
 
 /// Runs an action on the current slot as an edit, which leaves as the current slot the slot it
 /// made, the slot it moved, or after a delete the slot now at that position or the last slot.
 ///
 /// \return Whether the edit was made, rather than refused. An action that isn't enabled does
 ///         nothing.
-bool run_slot_action(SlotAction action, SongEditor& editor, AudioEngine& engine);
+bool run_slot_action(SlotAction action, SongEditor& editor, AudioEngine& engine,
+                     PatternEditor& pattern);
 
 /// Moves a dragged slot to where it was dropped, and makes it the current slot.
 ///
 /// \return Whether the edit was made, rather than refused.
-bool drag_slot(std::size_t from, std::size_t to, SongEditor& editor, AudioEngine& engine);
+bool drag_slot(std::size_t from, std::size_t to, SongEditor& editor, AudioEngine& engine,
+               PatternEditor& pattern);
 
 /// Applies an edit of the sequence that leaves the current slot as it is, such as setting a slot's
 /// pattern number or a section edit, with the view, so undo and redo bring the slot back in sight.
 ///
 /// \return Whether the edit was made, rather than refused.
-bool apply_at_current_slot(const Edit& edit, SongEditor& editor, AudioEngine& engine);
+bool apply_at_current_slot(const Edit& edit, SongEditor& editor, AudioEngine& engine,
+                           PatternEditor& pattern);
 
 /// Makes the slot before or after the current one current, stopping at the ends with no wrap.
 ///
-/// \param editor The song, whose view holds the current slot.
+/// \param pattern The pattern editor, which holds the current slot.
+/// \param document The song.
 /// \param forward Whether to go to the next slot, rather than the previous one.
-void step_slot(SongEditor& editor, bool forward);
+void step_slot(PatternEditor& pattern, const Document& document, bool forward);
 
 } // namespace irama_studio

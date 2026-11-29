@@ -212,6 +212,18 @@ thread, never both at once.
   the end of each render call the player writes the sequencer's play position to one relaxed
   `std::atomic<std::uint64_t>`, packed by `irama::PlayPosition::pack()`, which `play_position()`
   reads on any thread.
+- **Edits while playing.** The sequencer keeps a slot and a line, never a part, and looks the part
+  up when it reads a line, so a change set changes what plays from the next line read: an edited
+  line ahead of the playhead is heard, a line already started isn't played again, and a pattern
+  shortened under the playhead ends its slot at the next line. A change set that replaces the song
+  part, or carries position maps, then moves the play position and the notes still waiting through
+  its maps, as `Sequencer::follow()` does, and each voice's owner through its track map, in the
+  same pass of the voices that fades out those of an emptied instrument and finds which
+  instruments sound. The voices of a track that moved follow it, and those of a track that is
+  gone, or of a note column its track no longer has, fade out over 5 ms. So applying a change set
+  allocates and frees nothing: it swaps at most 1,255 pointers, compares each replaced
+  instrument's values with its smoothers', makes one pass of the voices and moves the play
+  position.
 
 ### The sequencer
 
@@ -247,6 +259,12 @@ touches no voice, so its tests check its frames without rendering.
   note or line start, and `advance()` at that frame returns the notes that play there, reading the
   line that starts there when no note of the line before is left. `position()` is the slot and line
   of the latest line started, and whether it plays and loops.
+- **Following an edit.** `follow()` takes an edit's slot and track maps, with the song as the
+  edit's change set left it. The playing slot goes where the slot map sends it and keeps its line.
+  If it is gone, the play position stays where it was, so the next line is read from the slot now
+  at its position, and past the sequence's end from slot 0, line 0. The notes still waiting from
+  the latest line go with their tracks, and those of a track that is gone, or of a column its track
+  no longer has, are dropped.
 
 ### The EngineSong
 
@@ -448,7 +466,9 @@ velocities.
 
 `irama_test_songs`, in `tests/songs/`, builds test songs from cells written as the pattern grid
 shows them, such as `"C-4 01 40 .. 00"` and `"OFF .. .. .. 10"`, into one change set holding every
-part, which loads a player or an EngineSong. It refuses a malformed cell, saying why, and links only
+part, which loads a player or an EngineSong, or into one change set of the parts an edit rebuilt,
+with the edit's position maps, as a host sends after an edit. It refuses a malformed cell, saying
+why, and links only
 `model`, so the tests of `seq` and `player` can link it. The notation lives only in the tests, and
 is no file format.
 
@@ -476,8 +496,9 @@ as on Linux.
   they work only under some of SDL's video drivers, and never on native Wayland.
 - **The default layout**: File (Quit), Edit (Undo and Redo, each named after the step it would
   take, as in "Undo Set Cutoff"), View (one toggle for each window), Keyboard (Lower and Raise
-  keyboard octave) and Help (About) in the main menu bar; the Instrument window docked on the left, at two thirds of the width, and the Audio
-  window on the right; and the status bar along the bottom, with the keyboard octave between a −
+  keyboard octave) and Help (About) in the main menu bar; the Pattern window docked in the middle,
+  and in a column on the right, at three tenths of the width, the Instruments window above the
+  Instrument window above the Audio window; and the status bar along the bottom, with the keyboard octave between a −
   and a + button, the voice count, the CPU meter, a red CLIP for one second after the last
   clipped sample, and why the latest edit was refused, until the next change. Studio builds the
   layout only when there is no saved one.
@@ -488,10 +509,11 @@ as on Linux.
   density, so Studio scales the window, the style's sizes and the fonts by the rest of the display
   scale: the content scale the user chose. It scales a fresh style each time the display scale
   changes.
-- **The font** is Inter Regular at 15 logical pixels, from the `inter` overlay port. The build writes
-  the TTF into a generated source as a byte array, with `cmake/embed_file.cmake`, and ImGui loads it
-  from memory, so there is no font file to find beside the executable. The colours are ImGui's own
-  dark style.
+- **The fonts** are Inter Regular for the UI, at 15 logical pixels, from the `inter` overlay port,
+  and JetBrains Mono Medium for the pattern grid, from the `jetbrains-mono` overlay port. The build
+  writes each TTF into a generated source as a byte array, with `cmake/embed_file.cmake`, and ImGui
+  loads them from memory, so there is no font file to find beside the executable. The colours are
+  ImGui's own dark style, but for the pattern grid's own.
 - **Settings.** Studio keeps two files in its settings directory. On Linux that is
   `$XDG_CONFIG_HOME/irama/`, or `~/.config/irama/` where `XDG_CONFIG_HOME` isn't set or isn't an
   absolute path. On Windows it is `irama` in the Roaming application data folder, read from
@@ -500,7 +522,8 @@ as on Linux.
   - `studio.ini` holds `key = value` lines, which Studio reads and writes itself: `window_width`
     and `window_height`, the window's size when it isn't maximised, in logical pixels (at least
     640×400, the window's minimum); `window_maximised` (`true` or `false`); and `font_size`, the UI
-    font's size in logical pixels, from 10 to 24, 15 by default; `audio_device`, the audio
+    font's size in logical pixels, from 10 to 24, 15 by default; `pattern_font_size`, the pattern
+    grid's font size in logical pixels, from 10 to 24, 15 by default; `audio_device`, the audio
     device's name, or empty for the system default; `buffer_size`, the frames in each audio
     callback, 128, 256, 512 or 1024, 256 by default; and `octave`, the keyboard octave, from 0 to
     8, 4 by default. A key Studio doesn't know is ignored, and a value it can't read, or one out of its range, leaves that setting at its default
@@ -630,7 +653,7 @@ One router, `KeyRouter`, sends each key where it belongs, and the first rule tha
 
 1. While a text field has focus (ImGui's `WantTextInput`), it takes every key.
 2. A key that matches a chord of a shortcut in force runs that shortcut. A held key's repeats run
-   nothing.
+   nothing, but for a shortcut that repeats, such as a cursor key's.
 3. Otherwise the key goes to the note keys.
 
 A key going up always reaches the note keys, so a held note key ends its note whatever was pressed
@@ -726,10 +749,56 @@ sends at most once a frame. A slider's drag, from press to release, is one step 
 and a label chosen or a value typed is a step of its own. With instrument 01 empty, the window says
 so.
 
+### The pattern grid
+
+The Pattern window always shows the current slot's pattern, under a strip that shows its pattern
+number. The current slot is view state, never an edit and never kept, and each run starts on slot
+000. The grid is one child window, drawn straight into its draw list with text and rectangles, with
+no ImGui item for each field: `ImGuiListClipper` walks only the lines in view, and each line skips
+the fields left or right of the view, so the cost follows the window's size, not the pattern's.
+
+- **Layout.** The fields of a note column are its note (`C-4`, `C#4`, `OFF`), instrument, volume,
+  pan and delay, and those of an effect column its command and value, apart, as `0A 40`. Fields are
+  a character width × 0.9 apart, note columns a character width × 0.6 further, and tracks 3 pixels
+  apart with 3 pixels of padding inside, all rounded to whole pixels. A line is the font size and
+  0.4 of it, in whole pixels: 21 at the default size of 15. Both scale with the display's content
+  scale. Every field always shows.
+- **Look.** The grid's background is `#1A1B1D`. Each field has a faint box, and each column a faint
+  line before the next, so that empty fields, which show nothing, still show where they are. Each
+  field's text takes its field's colour, the same in every track. A track's colour comes from its
+  position, from ten hues repeated, and tints its lines at 7% and its header block at 38%, or 55%
+  for the cursor's track. The header holds the track's name in the UI font, clipped at the track's
+  edge, above column labels (`N I V P D` and `FX`). Line numbers are three decimal digits, brightest
+  on bar lines, then beat lines, and in the cursor's colour on its line; the corner above them shows
+  the pattern number. Beat and bar lines, from the song's timing, are lit at 3% and 6%, and the
+  cursor's line has a blue band.
+- **Scrolling.** The header and the line numbers are drawn last, so they stay put while the lines
+  scroll beneath them. The view scrolls so that the cursor's line sits in the middle, with blank
+  space above line 0 and below the last line, and sideways just enough to show the cursor's whole
+  track. A drag holds the view still, scrolling a line each frame while the pointer is past the top
+  or bottom of the lines, and the view centres the cursor again on release.
+- **The cursor** is a filled box over a digit or note: the note is one stop, and each other field
+  two, one for each hex digit or character. Left and Right step through the stops, into the next
+  column and track, and stop at the grid's ends. Up and Down move a line and wrap within the pattern;
+  Page Up and Page Down move a bar, LPB × beats per bar lines, and stop at the ends; Home and End go
+  to line 0 and the last line; Tab and Shift+Tab go to the first field of the next or previous track,
+  stopping at the first and last. A click puts the cursor on the digit or note under the pointer, and
+  the mouse wheel moves it a line a notch. When the current slot changes, the cursor keeps its track
+  and column, and its line is clamped to the new pattern.
+- **The selection** is a rectangle of lines × whole fields, which may span columns and tracks, drawn
+  beneath the text as a fill with an outline. Shift with any cursor move grows it from the cursor,
+  Shift+Tab included, and so does a drag. A move without Shift, or a click, clears it.
+
+The cursor keys are Pattern shortcuts in the shortcut table, which repeat while held and work only
+while the Pattern window has focus. The pattern editor's cursor, selection and current slot live in
+`pattern/`, apart from the drawing in `views/`, so tests drive them through the key router with HID
+usages, and test the layout and its hit testing, with no window.
+
 `irama_studio_core` is laid out in folders, which are not targets of their own: `app/` (the loop,
 the window, the command line, the settings, and the song with its history), `audio/` (the device,
 the engine, its meters and the song as last sent), `doc/` (the Document, its edits and the undo
-history), `input/` (the note keys, the shortcut table and the key router), `ui/` (the theme, the font, the
+history), `input/` (the note keys, the shortcut table and the key router), `pattern/` (the pattern
+grid's layout, and the pattern editor's cursor and selection), `ui/` (the theme, the fonts, the
 values' text and helpers) and `views/` (what the window shows). `irama-studio` is `main.cpp` alone.
 Studio's tests are one Catch2 program, `irama_studio_tests` in `tests/studio/`, which tests what
 needs no window. One of its tests checks that SDL was built with its `wayland`, `x11` and
@@ -747,7 +816,7 @@ Document. A seeded run of a few hundred random edits, undos and redos checks the
 step, and undoes back to the song it started from; a failure names the seed and the step. The undo
 history's own tests use a budget of a few kilobytes. A headless test makes an ImGui context with no
 SDL window and no GPU, marks each texture request as done itself, and draws every window over a
-test song for a few frames, so ImGui's checks and every sanitizer watch the drawing code, under
+test song for a few frames, and the Pattern window over a song of 64 tracks of 512 lines, so ImGui's checks and every sanitizer watch the drawing code, under
 ThreadSanitizer too, where the smoke test doesn't run.
 
 `irama-studio --exit-after-frames <count>` quits after drawing that many frames. The smoke test,
@@ -769,7 +838,7 @@ Every dependency comes from `vcpkg.json`. libirama's are its top-level dependenc
 part's are a manifest feature. Studio's are SDL3, with its default features off and `vulkan`,
 `wayland` and `x11` on Linux, where Vulkan is SDL_GPU's only driver, while on Windows SDL_GPU's
 Direct3D 12 driver needs no feature; Dear ImGui's docking branch, with its SDL3 and SDL_GPU backends;
-miniaudio; and Inter. The overlay ports in `ports/`, which `vcpkg-configuration.json` puts ahead of vcpkg's own,
+miniaudio; Inter; and JetBrains Mono. The overlay ports in `ports/`, which `vcpkg-configuration.json` puts ahead of vcpkg's own,
 stand in for ports that vcpkg lacks or that don't yet do what Irama needs:
 
 - `drlibs` pins dr_libs to a newer upstream commit than vcpkg's port has, for the bounds fixes in
@@ -779,6 +848,8 @@ stand in for ports that vcpkg lacks or that don't yet do what Irama needs:
   whatever `vcpkg.json` says. Its files keep vcpkg's MIT licence.
 - `inter` installs Inter Regular, the static TTF from the release, with its licence, and a CMake
   package that gives the TTF's path. vcpkg has no port for it.
+- `jetbrains-mono` installs JetBrains Mono Medium, the static TTF from the release, with its
+  licence, and a CMake package that gives the TTF's path. vcpkg has no port for it.
 
 Every configuration checks the licence of each port vcpkg installed against one of two allowlists
 in `cmake/licenses.json`:
