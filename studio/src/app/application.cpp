@@ -4,6 +4,7 @@
 #include "app/application.hpp"
 
 #include "app/config_files.hpp"
+#include "app/current_instrument.hpp"
 #include "app/options.hpp"
 #include "app/settings.hpp"
 #include "app/shortcut_actions.hpp"
@@ -220,16 +221,18 @@ class SettingsFiles {
     };
 }
 
-// Routes a key going down or up: runs its shortcut, or sends its note message. A text field takes
-// the key while ImGui takes typed text, so Ctrl+Z there undoes its typing, not an edit, and the
-// window that had focus on the latest frame decides which shortcuts are in force.
+// Routes a key going down or up: runs its shortcut, or sends its note message, on the current
+// instrument. A text field takes the key while ImGui takes typed text, so Ctrl+Z there undoes its
+// typing, not an edit, and the window that had focus on the latest frame decides which shortcuts
+// are in force.
 void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, Workspace& workspace,
-                SongEditor& editor, AudioEngine& engine) {
+                SongEditor& editor, AudioEngine& engine, CurrentInstrument& instrument) {
     const KeyFocus focus{.text_field = ImGui::GetIO().WantTextInput, .window = workspace.focus()};
+    router.note_keys().set_instrument(irama::narrow<int>(instrument.number()));
     const RoutedKey routed = router.route(key_event(key), focus);
     if (routed.shortcut) {
-        run_shortcut(*routed.shortcut, router.note_keys(), workspace.pattern_editor(), editor,
-                     engine);
+        run_shortcut(*routed.shortcut, router.note_keys(), editor, engine, instrument,
+                     workspace.pattern_editor());
     }
     if (routed.note) {
         engine.send(*routed.note);
@@ -239,7 +242,8 @@ void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, Workspace& work
 // Handles the events waiting in SDL's queue, and returns false once the user has asked to quit.
 [[nodiscard]] bool handle_events(SDL_Window* window, float font_size, Settings& settings,
                                  SettingsFiles& files, KeyRouter& router, Workspace& workspace,
-                                 SongEditor& editor, AudioEngine& engine) {
+                                 SongEditor& editor, AudioEngine& engine,
+                                 CurrentInstrument& instrument) {
     bool keep_running = true;
     SDL_Event event{};
     while (SDL_PollEvent(&event)) {
@@ -249,7 +253,7 @@ void handle_key(const SDL_KeyboardEvent& key, KeyRouter& router, Workspace& work
         if (event.type == SDL_EVENT_QUIT || closed) {
             keep_running = false;
         } else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
-            handle_key(event.key, router, workspace, editor, engine);
+            handle_key(event.key, router, workspace, editor, engine, instrument);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             router.pointer_pressed();
         } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -406,6 +410,7 @@ int run(const Options& options) {
     static_cast<void>(engine.open(settings.audio_device, settings.buffer_size));
     KeyRouter router{shortcut_table(), settings.octave};
     NoteKeys& keys = router.note_keys();
+    CurrentInstrument instrument;
     MeterDisplay meters;
 
     Workspace workspace{settings.pattern_font_size};
@@ -419,7 +424,8 @@ int run(const Options& options) {
         if ((SDL_GetWindowFlags(window) & hidden) != 0) {
             SDL_WaitEventTimeout(nullptr, hidden_wait_ms);
         }
-        if (!handle_events(window, font_size, settings, files, router, workspace, editor, engine)) {
+        if (!handle_events(window, font_size, settings, files, router, workspace, editor, engine,
+                           instrument)) {
             running = false;
         }
         engine.flush();
@@ -428,6 +434,7 @@ int run(const Options& options) {
             engine.take_clipped());
 
         status.octave = keys.octave();
+        status.instrument = instrument.number();
         status.voices = engine.active_voices();
         status.cpu_peak = meters.cpu_peak();
         status.clipping = meters.clipping();
@@ -435,13 +442,13 @@ int run(const Options& options) {
         ImGui_ImplSDLGPU3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (!workspace.draw(status, engine, editor)) {
+        if (!workspace.draw(status, engine, editor, instrument)) {
             running = false;
         }
         ImGui::Render();
         render(device, window);
         if (const std::optional chosen = workspace.chosen_shortcut()) {
-            run_shortcut(*chosen, keys, workspace.pattern_editor(), editor, engine);
+            run_shortcut(*chosen, keys, editor, engine, instrument, workspace.pattern_editor());
         }
 
         const DelayedFile::Clock::time_point now = DelayedFile::Clock::now();

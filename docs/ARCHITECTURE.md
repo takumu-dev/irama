@@ -477,8 +477,8 @@ as on Linux.
 - **The default layout**: File (Quit), Edit (Undo and Redo, each named after the step it would
   take, as in "Undo Set Cutoff"), View (one toggle for each window), Keyboard (Lower and Raise
   keyboard octave) and Help (About) in the main menu bar; the Pattern window docked in the middle,
-  and the Instrument window above the Audio window in a column on the right, at three tenths of the
-  width; and the status bar along the bottom, with the keyboard octave between a −
+  and in a column on the right, at three tenths of the width, the Instruments window above the
+  Instrument window above the Audio window; and the status bar along the bottom, with the keyboard octave between a −
   and a + button, the voice count, the CPU meter, a red CLIP for one second after the last
   clipped sample, and why the latest edit was refused, until the next change. Studio builds the
   layout only when there is no saved one.

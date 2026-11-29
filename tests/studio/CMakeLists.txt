@@ -7,6 +7,7 @@
 add_executable(irama_studio_tests
     audio_device_tests.cpp
     config_files_tests.cpp
+    current_instrument_tests.cpp
     device_choice_tests.cpp
     document_builder.cpp
     document_tests.cpp

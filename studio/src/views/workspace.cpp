@@ -10,6 +10,7 @@
 #include "views/about.hpp"
 #include "views/audio_window.hpp"
 #include "views/instrument_window.hpp"
+#include "views/instruments_window.hpp"
 #include "views/pattern_window.hpp"
 #include "views/status_bar.hpp"
 
@@ -24,13 +25,14 @@ namespace irama_studio {
 namespace {
 
 // The share of the main window's width that the column on the right takes beside the Pattern
-// window, and the share of that column's height that the Instrument window takes above the Audio
-// window.
+// window, the share of that column's height that the Instruments window takes at its top, and the
+// share of the rest that the Instrument window takes above the Audio window.
 constexpr float right_share = 0.3F;
-constexpr float instrument_share = 0.65F;
+constexpr float instruments_share = 0.35F;
+constexpr float instrument_share = 0.7F;
 
-// Lays out the dock space with no saved layout: the Pattern window in the middle, and the
-// Instrument window above the Audio window on the right.
+// Lays out the dock space with no saved layout: the Pattern window in the middle, and on the right
+// the Instruments window above the Instrument window above the Audio window.
 void build_default_layout(ImGuiID dock_space) {
     ImGui::DockBuilderRemoveNode(dock_space);
     ImGui::DockBuilderAddNode(dock_space, ImGuiDockNodeFlags_DockSpace);
@@ -39,10 +41,15 @@ void build_default_layout(ImGuiID dock_space) {
     ImGuiID right = 0;
     ImGui::DockBuilderSplitNode(dock_space, ImGuiDir_Right, right_share, &right, &middle);
     ImGuiID right_top = 0;
+    ImGuiID right_rest = 0;
+    ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, instruments_share, &right_top, &right_rest);
+    ImGuiID right_middle = 0;
     ImGuiID right_bottom = 0;
-    ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, instrument_share, &right_top, &right_bottom);
+    ImGui::DockBuilderSplitNode(right_rest, ImGuiDir_Up, instrument_share, &right_middle,
+                                &right_bottom);
     ImGui::DockBuilderDockWindow(pattern_window_title, middle);
-    ImGui::DockBuilderDockWindow(instrument_window_title, right_top);
+    ImGui::DockBuilderDockWindow(instruments_window_title, right_top);
+    ImGui::DockBuilderDockWindow(instrument_window_title, right_middle);
     ImGui::DockBuilderDockWindow(audio_window_title, right_bottom);
     ImGui::DockBuilderFinish(dock_space);
 }
@@ -95,7 +102,8 @@ std::optional<ShortcutContext> Workspace::focus() const {
     return std::nullopt;
 }
 
-bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor) {
+bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor,
+                     CurrentInstrument& current) {
     bool keep_running = true;
     chosen_shortcut_.reset();
     if (ImGui::BeginMainMenuBar()) {
@@ -110,6 +118,7 @@ bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor)
         }
         if (ImGui::BeginMenu("View")) {
             ImGui::MenuItem(pattern_window_title, nullptr, &pattern_open_);
+            ImGui::MenuItem(instruments_window_title, nullptr, &instruments_open_);
             ImGui::MenuItem(instrument_window_title, nullptr, &instrument_open_);
             ImGui::MenuItem(audio_window_title, nullptr, &audio_open_);
             ImGui::EndMenu();
@@ -141,7 +150,8 @@ bool Workspace::draw(StatusBar& status, AudioEngine& engine, SongEditor& editor)
     ImGui::DockSpaceOverViewport(dock_space);
 
     pattern_.draw(pattern_open_, editor.document(), pattern_editor_);
-    instrument_.draw(instrument_open_, editor, engine);
+    instruments_.draw(instruments_open_, editor, engine, current);
+    instrument_.draw(instrument_open_, editor, engine, current);
     draw_audio_window(audio_open_, audio_window_, engine);
     draw_about(about_open_);
     return keep_running;

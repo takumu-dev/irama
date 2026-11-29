@@ -28,12 +28,17 @@ constexpr int key_keypad_multiply = 85;
 constexpr bool pressed = false;
 constexpr bool repeated = true;
 
-[[nodiscard]] NoteMessage note_on(int note) {
-    return {.kind = NoteMessage::Kind::note_on, .note = note, .velocity = 1.0F};
+[[nodiscard]] NoteMessage note_on(int note, int instrument = 0x01) {
+    return {
+        .kind = NoteMessage::Kind::note_on,
+        .note = note,
+        .velocity = 1.0F,
+        .instrument = instrument,
+    };
 }
 
-[[nodiscard]] NoteMessage note_off(int note) {
-    return {.kind = NoteMessage::Kind::note_off, .note = note};
+[[nodiscard]] NoteMessage note_off(int note, int instrument = 0x01) {
+    return {.kind = NoteMessage::Kind::note_off, .note = note, .instrument = instrument};
 }
 
 } // namespace
@@ -84,6 +89,47 @@ TEST_CASE("a key released after an octave change ends the note it started", "[st
     CHECK(keys.press(key_z, pressed) == note_on(60));
     keys.set_octave(3);
     CHECK(keys.release(key_z) == note_off(60));
+}
+
+TEST_CASE("the note keys play instrument 01 until another is set", "[studio][keys]") {
+    NoteKeys keys;
+    CHECK(keys.instrument() == 0x01);
+    keys.set_instrument(0x2A);
+    CHECK(keys.instrument() == 0x2A);
+    CHECK(keys.press(key_z, pressed) == note_on(48, 0x2A));
+    CHECK(keys.release(key_z) == note_off(48, 0x2A));
+}
+
+TEST_CASE("a key released after an instrument change ends its note on the instrument it started",
+          "[studio][keys]") {
+    NoteKeys keys;
+    REQUIRE(keys.press(key_z, pressed) == note_on(48, 0x01));
+    keys.set_instrument(0x02);
+    CHECK(keys.release(key_z) == note_off(48, 0x01));
+    CHECK(keys.press(key_z, pressed) == note_on(48, 0x02));
+    keys.set_instrument(0x01);
+    CHECK(keys.release(key_z) == note_off(48, 0x02));
+}
+
+TEST_CASE("held keys are counted per note and instrument", "[studio][keys]") {
+    NoteKeys keys;
+    // , and Q both play C-5 at octave 4, here on two instruments, so each release ends its own.
+    REQUIRE(keys.press(key_comma, pressed) == note_on(60, 0x01));
+    keys.set_instrument(0x02);
+    REQUIRE(keys.press(key_q, pressed) == note_on(60, 0x02));
+    CHECK(keys.release(key_comma) == note_off(60, 0x01));
+    CHECK(keys.release(key_q) == note_off(60, 0x02));
+
+    // Two keys on the same note and instrument still wait for the second release.
+    keys.set_instrument(0x03);
+    REQUIRE(keys.press(key_comma, pressed) == note_on(60, 0x03));
+    keys.set_instrument(0x04);
+    REQUIRE(keys.press(key_z, pressed) == note_on(48, 0x04));
+    keys.set_instrument(0x03);
+    REQUIRE(keys.press(key_q, pressed) == note_on(60, 0x03));
+    CHECK(keys.release(key_q) == std::nullopt);
+    CHECK(keys.release(key_comma) == note_off(60, 0x03));
+    CHECK(keys.release(key_z) == note_off(48, 0x04));
 }
 
 TEST_CASE("two keys on one note send note-off only with the second release", "[studio][keys]") {

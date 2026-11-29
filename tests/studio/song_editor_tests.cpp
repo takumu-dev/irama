@@ -3,6 +3,7 @@
 
 #include "app/song_editor.hpp"
 
+#include "app/current_instrument.hpp"
 #include "app/shortcut_actions.hpp"
 #include "audio/audio_device.hpp"
 #include "audio/audio_engine.hpp"
@@ -73,11 +74,12 @@ TEST_CASE("the undo and redo shortcuts step through the history", "[studio][edit
     SongEditor editor;
     AudioEngine engine{std::span<const AudioBackend>{}, editor.document()};
     irama_studio::NoteKeys keys;
+    irama_studio::CurrentInstrument instrument;
     irama_studio::PatternEditor pattern;
     REQUIRE(editor.apply(irama_studio::set_title("Titled"), engine));
-    irama_studio::run_shortcut(ShortcutId::undo, keys, pattern, editor, engine);
+    irama_studio::run_shortcut(ShortcutId::undo, keys, editor, engine, instrument, pattern);
     CHECK(editor.document().info().metadata.title.empty());
-    irama_studio::run_shortcut(ShortcutId::redo, keys, pattern, editor, engine);
+    irama_studio::run_shortcut(ShortcutId::redo, keys, editor, engine, instrument, pattern);
     CHECK(editor.document().info().metadata.title == "Titled");
 }
 

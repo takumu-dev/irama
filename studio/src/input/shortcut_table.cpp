@@ -25,6 +25,8 @@ constexpr std::array redo_chords{
     Chord{.character = 'y', .modifiers = {.ctrl = true}},
     Chord{.character = 'z', .modifiers = {.ctrl = true, .shift = true}},
 };
+constexpr std::array previous_instrument_chords{Chord{.key = Key::keypad_minus}};
+constexpr std::array next_instrument_chords{Chord{.key = Key::keypad_plus}};
 
 // A cursor key alone moves the cursor, and with Shift grows the selection as it moves.
 constexpr std::array left_chords{Chord{.key = Key::left}};
@@ -84,6 +86,18 @@ constexpr std::array table{
         .name = "Redo",
         .context = ShortcutContext::global,
         .chords = redo_chords,
+    },
+    Shortcut{
+        .id = ShortcutId::previous_instrument,
+        .name = "Previous instrument",
+        .context = ShortcutContext::global,
+        .chords = previous_instrument_chords,
+    },
+    Shortcut{
+        .id = ShortcutId::next_instrument,
+        .name = "Next instrument",
+        .context = ShortcutContext::global,
+        .chords = next_instrument_chords,
     },
     cursor_shortcut(ShortcutId::cursor_left, "Cursor left", left_chords),
     cursor_shortcut(ShortcutId::cursor_right, "Cursor right", right_chords),

@@ -28,6 +28,8 @@ enum class ShortcutId : std::uint8_t {
     raise_octave,
     undo,
     redo,
+    previous_instrument,
+    next_instrument,
     cursor_left,
     cursor_right,
     cursor_up,
