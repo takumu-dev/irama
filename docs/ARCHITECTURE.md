@@ -212,6 +212,18 @@ thread, never both at once.
   the end of each render call the player writes the sequencer's play position to one relaxed
   `std::atomic<std::uint64_t>`, packed by `irama::PlayPosition::pack()`, which `play_position()`
   reads on any thread.
+- **Edits while playing.** The sequencer keeps a slot and a line, never a part, and looks the part
+  up when it reads a line, so a change set changes what plays from the next line read: an edited
+  line ahead of the playhead is heard, a line already started isn't played again, and a pattern
+  shortened under the playhead ends its slot at the next line. A change set that replaces the song
+  part, or carries position maps, then moves the play position and the notes still waiting through
+  its maps, as `Sequencer::follow()` does, and each voice's owner through its track map, in the
+  same pass of the voices that fades out those of an emptied instrument and finds which
+  instruments sound. The voices of a track that moved follow it, and those of a track that is
+  gone, or of a note column its track no longer has, fade out over 5 ms. So applying a change set
+  allocates and frees nothing: it swaps at most 1,255 pointers, compares each replaced
+  instrument's values with its smoothers', makes one pass of the voices and moves the play
+  position.
 
 ### The sequencer
 
@@ -247,6 +259,12 @@ touches no voice, so its tests check its frames without rendering.
   note or line start, and `advance()` at that frame returns the notes that play there, reading the
   line that starts there when no note of the line before is left. `position()` is the slot and line
   of the latest line started, and whether it plays and loops.
+- **Following an edit.** `follow()` takes an edit's slot and track maps, with the song as the
+  edit's change set left it. The playing slot goes where the slot map sends it and keeps its line.
+  If it is gone, the play position stays where it was, so the next line is read from the slot now
+  at its position, and past the sequence's end from slot 0, line 0. The notes still waiting from
+  the latest line go with their tracks, and those of a track that is gone, or of a column its track
+  no longer has, are dropped.
 
 ### The EngineSong
 
@@ -448,7 +466,9 @@ velocities.
 
 `irama_test_songs`, in `tests/songs/`, builds test songs from cells written as the pattern grid
 shows them, such as `"C-4 01 40 .. 00"` and `"OFF .. .. .. 10"`, into one change set holding every
-part, which loads a player or an EngineSong. It refuses a malformed cell, saying why, and links only
+part, which loads a player or an EngineSong, or into one change set of the parts an edit rebuilt,
+with the edit's position maps, as a host sends after an edit. It refuses a malformed cell, saying
+why, and links only
 `model`, so the tests of `seq` and `player` can link it. The notation lives only in the tests, and
 is no file format.
 

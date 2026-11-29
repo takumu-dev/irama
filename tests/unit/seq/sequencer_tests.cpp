@@ -36,6 +36,18 @@ using irama_test_songs::Line;
 using irama_test_songs::PatternText;
 using irama_test_songs::SongText;
 
+// Applies the parts of a song that an edit rebuilt to an EngineSong, then moves the sequencer
+// through the edit's position maps, as a player applies a change set.
+void apply_edit(irama::EngineSong& song, irama::Sequencer& sequencer, const SongText& after,
+                const irama_test_songs::Edit& edit) {
+    auto changes = irama_test_songs::edit_change(after, edit);
+    if (!changes) {
+        FAIL(changes.error());
+    }
+    song.apply(**changes);
+    sequencer.follow((*changes)->slot_map(), (*changes)->track_map(), song);
+}
+
 // Loads a song's parts into an EngineSong.
 void load(irama::EngineSong& song, const SongText& text) {
     auto changes = irama_test_songs::song_change(text);
@@ -575,6 +587,156 @@ TEST_CASE("a stop drops the notes still waiting, and a play starts afresh", "[se
     sequencer->play(4'000, 0, 0, false, song);
     CHECK(frames_of(play_until(*sequencer, song, 10'001)) ==
           std::vector<std::uint64_t>{7'000, 10'000});
+}
+
+TEST_CASE("the playing slot follows the slot map and keeps its line", "[seq]") {
+    constexpr std::array<std::uint16_t, 2> before{0, 1};
+    constexpr std::array<std::uint16_t, 3> after{2, 0, 1};
+    constexpr std::array<std::string_view, 4> second{"E-4 01", "E-4 01", "F-4 01", "E-4 01"};
+    SongText text{
+        .description = {.note_columns = one_column, .sequence = before},
+        .patterns = {note_on_each_line(4), note_on_each_line(4, 1, second)},
+    };
+    irama::EngineSong song;
+    load(song, text);
+    const auto sequencer = make_sequencer(48'000);
+    sequencer->play(0, 1, 1, false, song);
+    static_cast<void>(play_until(*sequencer, song, 1));
+
+    // A slot inserted before the playhead.
+    text.description.sequence = after;
+    text.patterns.push_back(note_on_each_line(4, 2));
+    apply_edit(song, *sequencer, text, {.song = true, .patterns = {2}, .slots = {1, 2}});
+    CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 2, .line = 1});
+    CHECK(notes_of(play_until(*sequencer, song, 6'001)) == std::vector<std::uint8_t>{53});
+    CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 2, .line = 2});
+}
+
+TEST_CASE("a playing slot that is gone plays on at the same line in the slot now at its position, "
+          "and past the sequence's end wraps",
+          "[seq]") {
+    constexpr std::array<std::uint16_t, 3> before{0, 1, 2};
+    constexpr std::array<std::string_view, 3> second{"E-4 01", "E-4 01", "E-4 01"};
+    constexpr std::array<std::string_view, 3> third{"G-4 01", "G-4 01", "A-4 01"};
+    SongText text{
+        .description = {.note_columns = one_column, .sequence = before},
+        .patterns =
+            {
+                note_on_each_line(3),
+                note_on_each_line(3, 1, second),
+                note_on_each_line(3, 2, third),
+            },
+    };
+    irama::EngineSong song;
+    load(song, text);
+    const auto sequencer = make_sequencer(48'000);
+
+    SECTION("the slot after it moves into its position") {
+        sequencer->play(0, 1, 1, false, song);
+        static_cast<void>(play_until(*sequencer, song, 1));
+        constexpr std::array<std::uint16_t, 2> after{0, 2};
+        text.description.sequence = after;
+        apply_edit(song, *sequencer, text, {.song = true, .slots = {0, irama::ChangeSet::gone, 1}});
+        CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 1, .line = 1});
+        CHECK(notes_of(play_until(*sequencer, song, 6'001)) == std::vector<std::uint8_t>{57});
+        CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 1, .line = 2});
+    }
+
+    SECTION("the last slot gone wraps to slot 0 at the next line") {
+        sequencer->play(0, 2, 1, false, song);
+        static_cast<void>(play_until(*sequencer, song, 1));
+        constexpr std::array<std::uint16_t, 2> after{0, 1};
+        text.description.sequence = after;
+        apply_edit(song, *sequencer, text, {.song = true, .slots = {0, 1, irama::ChangeSet::gone}});
+        CHECK(notes_of(play_until(*sequencer, song, 6'001)) == std::vector<std::uint8_t>{48});
+        CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 0, .line = 0});
+    }
+}
+
+TEST_CASE("waiting notes follow the track map, and those of a track gone or a column removed are "
+          "dropped",
+          "[seq]") {
+    constexpr std::array<std::uint8_t, 3> before{2, 1, 1};
+    constexpr std::array<std::uint8_t, 2> after{1, 1};
+    irama::EngineSong song;
+    load(song, {
+                   .description = {.note_columns = before},
+                   .patterns =
+                       {
+                           {
+                               .lines =
+                                   {
+                                       {
+                                           "C-4 01 .. .. 80",
+                                           "D-4 01 .. .. 80",
+                                           "E-4 01 .. .. 80",
+                                           "F-4 01 .. .. 80",
+                                       },
+                                   },
+                           },
+                       },
+               });
+    const auto sequencer = make_sequencer(48'000);
+    sequencer->play(0, 0, 0, false, song);
+    REQUIRE(play_until(*sequencer, song, 1).empty());
+
+    // Track 1 deleted, track 2 moved to the front, and track 0 down to one note column.
+    apply_edit(song, *sequencer,
+               {
+                   .description = {.note_columns = after},
+                   .patterns = {{.lines = {{"F-4 01 .. .. 80", "C-4 01 .. .. 80"}}}},
+               },
+               {.song = true, .patterns = {0}, .tracks = {1, irama::ChangeSet::gone, 0}});
+    const std::vector<SeqNote> notes = play_until(*sequencer, song, 3'001);
+    CHECK(notes_of(notes) == std::vector<std::uint8_t>{53, 48});
+    REQUIRE(notes.size() == 2);
+    CHECK(notes.front().track == 0);
+    CHECK(notes.back().track == 1);
+    CHECK(frames_of(notes) == std::vector<std::uint64_t>{3'000, 3'000});
+}
+
+TEST_CASE("a song part with no maps keeps the play position, and drops the waiting notes of "
+          "columns it removed",
+          "[seq]") {
+    constexpr std::array<std::uint8_t, 2> before{2, 1};
+    constexpr std::array<std::uint8_t, 1> after{1};
+    irama::EngineSong song;
+    load(song,
+         {
+             .description = {.note_columns = before},
+             .patterns = {{.lines = {{"C-4 01 .. .. 80", "D-4 01 .. .. 80", "E-4 01 .. .. 80"}}}},
+         });
+    const auto sequencer = make_sequencer(48'000);
+    sequencer->play(0, 0, 0, false, song);
+    REQUIRE(play_until(*sequencer, song, 1).empty());
+    apply_edit(song, *sequencer,
+               {
+                   .description = {.note_columns = after},
+                   .patterns = {{.lines = {{"C-4 01 .. .. 80"}}}},
+               },
+               {.song = true, .patterns = {0}});
+    CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 0, .line = 0});
+    CHECK(notes_of(play_until(*sequencer, song, 3'001)) == std::vector<std::uint8_t>{48});
+}
+
+TEST_CASE("a pattern shortened under the playhead ends its slot at the next line", "[seq]") {
+    constexpr std::array<std::uint16_t, 2> sequence{0, 1};
+    constexpr std::array<std::string_view, 1> second{"E-4 01"};
+    const SongText before{
+        .description = {.note_columns = one_column, .sequence = sequence},
+        .patterns = {note_on_each_line(8), note_on_each_line(1, 1, second)},
+    };
+    irama::EngineSong song;
+    load(song, before);
+    const auto sequencer = make_sequencer(48'000);
+    sequencer->play(0, 0, 3, false, song);
+    static_cast<void>(play_until(*sequencer, song, 1));
+    SongText after = before;
+    after.patterns.front() = note_on_each_line(2);
+    apply_edit(song, *sequencer, after, {.patterns = {0}});
+    CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 0, .line = 3});
+    CHECK(notes_of(play_until(*sequencer, song, 6'001)) == std::vector<std::uint8_t>{52});
+    CHECK(sequencer->position() == PlayPosition{.playing = true, .slot = 1, .line = 0});
 }
 
 TEST_CASE("a play position packs into one value and back", "[seq]") {
