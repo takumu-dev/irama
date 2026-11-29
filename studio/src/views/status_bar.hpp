@@ -5,6 +5,7 @@
 
 #include "input/key_map.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -14,6 +15,8 @@ namespace irama_studio {
 struct StatusBar {
     /// The keyboard octave.
     int octave = default_octave;
+    /// The current instrument number.
+    std::size_t instrument = 0x01;
     /// How many voices are sounding.
     std::uint32_t voices = 0;
     /// The audio callback's recent peak load, as a share of its period.
@@ -28,9 +31,9 @@ struct StatusBar {
 };
 
 /// Draws the status bar along the bottom of the main window: the keyboard octave, with buttons
-/// to lower and raise it, the voice count, the CPU meter, CLIP after a clipped sample, and why the
-/// latest edit was refused. It takes its height from the space the dock layout fills, so it is
-/// drawn before the dock space.
+/// to lower and raise it, the current instrument, the voice count, the CPU meter, CLIP after a
+/// clipped sample, and why the latest edit was refused. It takes its height from the space the dock
+/// layout fills, so it is drawn before the dock space.
 void draw_status_bar(StatusBar& bar);
 
 } // namespace irama_studio

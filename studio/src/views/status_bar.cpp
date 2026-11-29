@@ -43,6 +43,8 @@ void draw_status_bar(StatusBar& bar) {
         ImGui::BeginMenuBar()) {
         draw_octave(bar);
         ImGui::Separator();
+        ImGui::Text("Ins %02zX", bar.instrument);
+        ImGui::Separator();
         ImGui::Text("Voices %u", bar.voices);
         ImGui::Separator();
         ImGui::Text("CPU %.0f%%", static_cast<double>(bar.cpu_peak) * 100.0);

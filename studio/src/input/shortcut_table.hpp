@@ -28,6 +28,8 @@ enum class ShortcutId : std::uint8_t {
     raise_octave,
     undo,
     redo,
+    previous_instrument,
+    next_instrument,
 };
 
 /// One entry of the shortcut table: a named Studio function, where it works, and the chords that
